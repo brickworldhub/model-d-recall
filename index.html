@@ -1,0 +1,1018 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Model-D Recall</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&family=JetBrains+Mono:wght@500;700&display=swap">
+<style>
+/* Layout: the instrument drawn as one SVG on a 2000×705 grid that mirrors the hardware panel, scaled to the screen; app chrome above, notes below. Single dark look by design. */
+:root{
+  color-scheme: dark;
+  --bg:#111213;
+  --chrome:#1c1d1f;
+  --line:#33353a;
+  --ink:#e4e4e2;
+  --ink-dim:#9b9da1;
+  --accent:#ff9f0a;
+  --danger:#e0664f;
+  --f-panel:"Barlow Condensed","Arial Narrow",system-ui,sans-serif;
+  --f-ui:"Barlow",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --f-num:"JetBrains Mono",ui-monospace,Menlo,monospace;
+}
+[hidden]{display:none!important}
+html,body{background:var(--bg);color:var(--ink)}
+body{margin:0;font-family:var(--f-ui);font-size:15px;-webkit-tap-highlight-color:transparent;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:12px 40px}
+button,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:12px}
+.brand{font-family:var(--f-panel);font-weight:700;letter-spacing:.14em;text-transform:uppercase;font-size:15px;color:var(--ink-dim);margin-right:4px}
+.brand b{color:var(--ink)}
+.pname{flex:1 1 220px;min-width:0;display:flex;align-items:center;gap:8px;background:var(--chrome);border:1px solid var(--line);border-radius:8px;padding:0 10px;height:44px}
+.pname input{flex:1;min-width:0;background:none;border:0;outline:none;font-weight:600;font-size:17px}
+.pname:focus-within{border-color:var(--accent)}
+.dirty{font-family:var(--f-panel);font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--accent);white-space:nowrap}
+.btn{height:44px;padding:0 14px;border-radius:8px;border:1px solid var(--line);background:var(--chrome);font-weight:600;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.btn:hover{border-color:#4d5057}
+.btn.primary{background:#ff3b30;border-color:#ff3b30;color:#fff}
+.btn.on{border-color:#6aa7e8;color:#8cc0f5}
+.btn svg{width:18px;height:18px}
+.btns{display:flex;flex-wrap:wrap;gap:8px}
+
+/* ---------- instrument ---------- */
+.scaler{overflow-x:auto;overflow-y:hidden;-webkit-overflow-scrolling:touch;border-radius:12px}
+#panel{display:block;width:100%;min-width:1060px;height:auto;user-select:none;-webkit-user-select:none;touch-action:none}
+#panel.pan{touch-action:pan-x}
+#panel text{font-family:var(--f-panel);fill:#e4e4e4;text-anchor:middle;dominant-baseline:central;font-weight:600;letter-spacing:.04em}
+#panel text.t{font-size:18px}
+#panel text.s{font-size:13.5px;fill:#b9bbbf}
+#panel text.n{font-size:12.5px;fill:#85878c;font-weight:500}
+#panel text.title{font-size:25px;fill:#f0f0f0;letter-spacing:.08em;font-weight:600}
+#panel text.rkt{font-size:14px;font-weight:700;letter-spacing:.06em;pointer-events:none}
+#panel .ctl{cursor:ns-resize}
+#panel .opt{cursor:pointer}
+#panel .opt text{font-size:14px;fill:#9a9ca1}
+#panel .opt path{stroke:#9a9ca1;fill:none;stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
+#panel .opt .optbg{fill:transparent;stroke:transparent;stroke-width:1.5}
+#panel .opt.sel .optbg{fill:#ff3b30;stroke:#ff3b30}
+#panel .opt.sel text{fill:#fff}
+#panel .opt.sel path{stroke:#fff}
+#panel .rk{cursor:pointer}
+#panel .ro{font-family:var(--f-num)!important;font-size:13px!important;fill:#c9cbcf!important;font-weight:500!important;cursor:text}
+#panel.novals .readout{display:none}
+#panel .jk{cursor:crosshair}
+#panel .tagg{cursor:grab;touch-action:none}
+#panel text.tag{font-size:12.5px;font-weight:700;letter-spacing:.02em}
+.jpop{flex-direction:column;align-items:stretch;width:280px;gap:8px;padding:12px}
+.jpop .jh{font-family:var(--f-panel);font-weight:700;letter-spacing:.1em;font-size:15px}
+.jpop .ji{font-size:13px;color:var(--ink-dim)}
+.jpop label{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-dim)}
+.jpop input{width:auto;font-family:var(--f-ui)}
+.jpop .btns .btn{flex:1;justify-content:center}
+#panel .diff{fill:var(--accent)}
+body.locked #panel .ctl,body.locked #panel .opt,body.locked #panel .rk{cursor:default}
+
+/* ---------- below panel ---------- */
+.lower{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:14px;margin-top:16px}
+@media (max-width:760px){.lower{grid-template-columns:1fr}}
+.card{background:var(--chrome);border:1px solid var(--line);border-radius:10px;padding:12px 14px;min-width:0}
+.card h3{margin:0 0 8px;font-family:var(--f-panel);font-size:13px;letter-spacing:.16em;text-transform:uppercase;color:var(--ink-dim);font-weight:600}
+textarea{width:100%;min-height:96px;resize:vertical;background:#121314;border:1px solid var(--line);border-radius:8px;padding:10px;line-height:1.45;box-sizing:border-box}
+textarea:focus{outline:none;border-color:var(--accent)}
+.help{color:var(--ink-dim);font-size:13.5px;line-height:1.5;margin:0}
+.help p{margin:0 0 6px}
+.help b{color:var(--ink)}
+
+/* ---------- drawer ---------- */
+.scrim{position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:20}
+.drawer{position:fixed;top:0;right:0;bottom:0;width:min(420px,100vw);z-index:21;background:var(--chrome);border-left:1px solid var(--line);display:flex;flex-direction:column;
+  padding:calc(env(safe-area-inset-top,0px) + 14px) max(16px,env(safe-area-inset-right,0px)) calc(env(safe-area-inset-bottom,0px) + 14px) 16px;box-sizing:border-box;box-shadow:-12px 0 30px rgba(0,0,0,.5)}
+.drawer header{display:flex;align-items:center;gap:8px;margin-bottom:10px}
+.drawer header h3{flex:1;margin:0;font-family:var(--f-panel);letter-spacing:.16em;text-transform:uppercase;font-size:16px}
+.search{height:42px;width:100%;box-sizing:border-box;background:#121314;border:1px solid var(--line);border-radius:8px;padding:0 12px;margin-bottom:10px}
+.search:focus{outline:none;border-color:var(--accent)}
+.list{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:6px;min-height:0}
+.grp{font-family:var(--f-panel);font-size:12px;letter-spacing:.16em;text-transform:uppercase;color:var(--ink-dim);margin:8px 2px 2px}
+.item{display:flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:8px;background:#17181a;padding:4px 4px 4px 12px}
+.item.cur{border-color:var(--accent)}
+.item .main{flex:1;min-width:0;text-align:left;background:none;border:0;padding:6px 0}
+.item .nm{display:block;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.item .dt{display:block;font-size:12px;color:var(--ink-dim)}
+.ib{width:40px;height:40px;border-radius:6px;border:1px solid transparent;background:none;display:grid;place-items:center;color:var(--ink-dim)}
+.ib:hover{border-color:var(--line);color:var(--ink)}
+.ib svg{width:18px;height:18px}
+.ib.del.arm{background:var(--danger);color:#fff}
+.empty{color:var(--ink-dim);font-size:14px;line-height:1.5;padding:10px 2px}
+.dfoot{border-top:1px solid var(--line);margin-top:10px;padding-top:10px;display:flex;flex-direction:column;gap:8px}
+.dfoot .btns .btn{flex:1;justify-content:center}
+.status{font-size:12.5px;color:var(--ink-dim);display:flex;align-items:center;gap:6px}
+.status i{width:8px;height:8px;border-radius:50%;background:var(--ink-dim);display:inline-block}
+.status.cloud i{background:#6fcf8a}
+.status span{flex:1;min-width:0}
+.link{background:none;border:0;padding:8px 0;color:#8cc0f5;text-decoration:underline;font-size:13px}
+.keybox{display:flex;flex-direction:column;gap:8px;font-size:13.5px;line-height:1.5;color:var(--ink-dim)}
+.keybox p{margin:0}
+.keybox a{color:#8cc0f5}
+.keybox .search{margin:0}
+.ib.up{color:#8cc0f5}
+.ib[disabled]{opacity:.4;cursor:default}
+
+.pop{position:fixed;z-index:30;background:var(--chrome);border:1px solid var(--accent);border-radius:8px;padding:8px;display:flex;gap:6px;align-items:center;box-shadow:0 8px 24px rgba(0,0,0,.6)}
+.pop input{width:80px;height:38px;background:#121314;border:1px solid var(--line);border-radius:6px;padding:0 8px;font-family:var(--f-num)}
+.pop .btn{height:38px}
+.toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 20px);transform:translateX(-50%);background:#ecebe6;color:#151515;padding:10px 16px;border-radius:8px;font-weight:600;z-index:40;box-shadow:0 6px 20px rgba(0,0,0,.5)}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+
+<div class="bar">
+  <div class="brand"><b>D</b>·Recall</div>
+  <label class="pname" for="pname">
+    <input id="pname" type="text" placeholder="Preset name" autocomplete="off" spellcheck="false">
+    <span class="dirty" id="dirty" hidden>edited</span>
+  </label>
+  <div class="btns">
+    <button class="btn" id="bList" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h16M4 18h10"/></svg>Preset</button>
+    <button class="btn primary" id="bSave" type="button">Save</button>
+    <button class="btn" id="bSaveAs" type="button">Save as copy</button>
+    <button class="btn" id="bInit" type="button">Init</button>
+    <button class="btn on" id="bVals" type="button" aria-pressed="true">Values</button>
+    <button class="btn" id="bLock" type="button" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0"/></svg><span>Lock</span></button>
+  </div>
+</div>
+
+<div class="scaler" id="scaler"><svg id="panel" viewBox="0 0 2000 705" role="group" aria-label="Synth panel"></svg></div>
+
+<div class="lower">
+  <div class="card">
+    <h3><label for="notes">Preset notes</label></h3>
+    <textarea id="notes" placeholder="Patch cables, SynthTribe settings, playing tips…"></textarea>
+  </div>
+  <div class="card help">
+    <h3>How to use</h3>
+    <p><b>Knobs:</b> drag up or down. Tap the number below to type a value. Double-tap resets to Init.</p>
+    <p><b>Range and Waveform:</b> tap a position or drag. <b>Switches:</b> tap.</p>
+    <p><b>Patch cables:</b> drag from one jack to another. Tap a jack to label an external connection or remove its cable. Drag a label to move it near its cable.</p>
+    <p>An amber dot marks controls that differ from the loaded preset. <b>Lock</b> prevents accidental changes while you play.</p>
+  </div>
+</div>
+
+<div class="scrim" id="scrim" hidden></div>
+<aside class="drawer" id="drawer" hidden aria-label="Preset">
+  <header><h3>Preset</h3><button class="ib" id="dClose" type="button" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header>
+  <input class="search" id="search" type="search" placeholder="Search presets" autocomplete="off">
+  <div class="list" id="list"></div>
+  <div class="dfoot">
+    <div class="btns"><button class="btn" id="bExport" type="button">Export JSON</button><button class="btn" id="bImport" type="button">Import JSON</button></div>
+    <input type="file" id="file" accept="application/json,.json" hidden>
+    <div class="status" id="status"><i></i><span role="status">Stored on this device</span><button class="link" id="bSync" type="button">Refresh</button><button class="link" id="bKey" type="button" aria-expanded="false">GitHub key</button></div>
+    <form class="keybox" id="keyBox" hidden>
+      <p id="keyInfo"></p>
+      <label for="keyIn" id="keyLab">GitHub key</label>
+      <input class="search" id="keyIn" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="github_pat_…">
+      <div class="btns"><button class="btn primary" id="keySave" type="submit">Connect</button><button class="btn" id="keyDel" type="button">Remove key</button></div>
+    </form>
+  </div>
+</aside>
+<div class="toast" id="toast" hidden></div>
+
+<script>
+(() => {
+"use strict";
+/* ================= scales ================= */
+const S010 = [[0,"0"],[2,"2"],[4,"4"],[6,"6"],[8,"8"],[10,"10"]];
+const STIME = [[0,"10"],[2,"200"],[4,"600"],[6,"1"],[8,"5"],[10,"10"]];
+const STUNE = [[-2,"-2"],[-1,"-1"],[1,"1"],[2,"2"]];
+const SFREQ = [[-7,"-7"],[-5,"-5"],[-3,"-3"],[-1,"-1"],[1,"1"],[3,"3"],[5,"5"],[7,"7"]];
+const SCUT  = [[-4,"-4"],[-2,"-2"],[2,"2"],[4,"4"]];
+const RANGES = ["LO","32'","16'","8'","4'","2'"];
+const W12 = ["tri","trisaw","revsaw","square","wide","narrow"];
+const W3  = ["tri","revsaw","saw","square","wide","narrow"];
+const WAVE_PATH = {   // single-cycle glyphs, 14×12, as printed on the panel
+  tri:"M0 12 L7 0 L14 12",
+  trisaw:"M0 12 C5 11 8 6 10 0 L14 12",
+  revsaw:"M1 12 L13 0 V12",
+  saw:"M1 12 V0 L13 12",
+  square:"M0 12 V0 H7 V12 H14",
+  wide:"M0 12 V0 H10 V12 H14",
+  narrow:"M0 12 V0 H4 V12 H14"
+};
+const WAVE_NAME = {tri:"Triangle",trisaw:"Tri-saw",revsaw:"Ramp",saw:"Sawtooth",square:"Square",wide:"Wide pulse",narrow:"Narrow pulse"};
+const RANGE_ANG = [-110,-66,-22,22,66,110];
+
+/* ================= controls (coordinates follow the hardware panel) ================= */
+const K  = (id,label,x,y,r,o={}) => ({t:"knob",id,label,x,y,r,min:0,max:10,def:0,scale:S010,...o});
+const RK = (id,label,x,y,color,opts,def,o={}) => ({t:"rk",id,label,x,y,color,opts,def,w:80,h:44,...o});
+const ON = (id,label,x,y,color,def,o={}) => RK(id,label,x,y,color,["ON","OFF"],def,o);
+const ROT = (id,label,x,y,opts,def,o={}) => ({t:"rot",id,label,x,y,r:30,opts,def,...o});
+const RED="#d8242c", BLUE="#1e5fd6", WHITE="#ecebe7", BLACK="#26272a";
+
+const CONTROLS = [
+  // controllers
+  K("tune","Tune",217,247,46,{min:-2,max:2,scale:STUNE,zero:true}),
+  ON("oscMod","Oscillator modulation",385,255,BLUE,1,{onLab:[418,287]}),
+  K("glide","Glide",132,378,30),
+  K("modMix","Mod mix",299,378,30),
+  RK("modSrcA","Mod source A",133,468,BLACK,["OSC 3","FILTER EG"],0,{labs:[[92,500],[170,500]]}),
+  RK("modSrcB","Mod source B",300,468,BLACK,["NOISE","LFO"],0,{labs:[[262,500,"NOISE (MOD SRC)"],[340,500]]}),
+  K("modDepth","Mod depth",132,588,30,{def:5}),
+  RK("lfoWave","LFO wave",215,590,BLACK,["SQR","TRI"],1,{w:40,h:80,vert:true,icons:true}),
+  K("lfoRate","LFO rate",299,588,30,{def:5}),
+  ON("osc3Ctrl","Osc 3 control",418,542,BLUE,0,{w:40,h:80,vert:true}),
+  // oscillator bank
+  ROT("o1Range","Oscillator 1 range",513,215,RANGES,3),
+  ROT("o1Wave","Oscillator 1 waveform",779,215,W12,2,{wave:true}),
+  ROT("o2Range","Oscillator 2 range",513,375,RANGES,3),
+  K("o2Freq","Oscillator 2 frequency",647,380,45,{lr:19,min:-7,max:7,scale:SFREQ,zero:true}),
+  ROT("o2Wave","Oscillator 2 waveform",779,375,W12,2,{wave:true}),
+  ROT("o3Range","Oscillator 3 range",513,540,RANGES,3),
+  K("o3Freq","Oscillator 3 frequency",647,545,45,{lr:19,min:-7,max:7,scale:SFREQ,zero:true}),
+  ROT("o3Wave","Oscillator 3 waveform",779,540,W3,1,{wave:true}),
+  // mixer
+  K("m1Vol","Osc 1 volume",915,215,30,{def:10}),
+  ON("m1On","Osc 1 on",1023,215,RED,0,{onLab:[1056,248]}),
+  ON("mExtOn","External on",1023,297,RED,1,{onLab:[1056,330]}),
+  K("mExtVol","Ext in volume",1133,297,30),
+  K("m2Vol","Osc 2 volume",915,378,30),
+  ON("m2On","Osc 2 on",1023,379,RED,1,{onLab:[1056,412]}),
+  ON("mNoiseOn","Noise on",1023,461,RED,1,{onLab:[1056,494]}),
+  K("mNoiseVol","Noise volume",1133,460,30),
+  RK("noiseType","Noise type",1215,462,RED,["WHITE","PINK"],0,{w:40,h:80,vert:true,labs:[[1215,410],[1215,512]]}),
+  K("m3Vol","Osc 3 volume",915,542,30),
+  ON("m3On","Osc 3 on",1023,543,RED,1,{onLab:[1056,576]}),
+  // filter switches column
+  RK("filterMode","Filter mode",1300,133,BLUE,["LO","HI"],0,{h:38,labs:[[1262,164],[1338,164]]}),
+  ON("filterMod","Filter modulation",1300,215,BLUE,1,{h:38,onLab:[1332,248]}),
+  ON("kbd1","Keyboard control 1",1300,297,BLUE,1,{h:38,onLab:[1332,266]}),
+  ON("kbd2","Keyboard control 2",1300,379,BLUE,1,{h:38,onLab:[1332,411]}),
+  ON("filterDecay","Filter decay",1300,461,WHITE,1,{h:38,onLab:[1332,493]}),
+  ON("loudDecay","Loud decay",1300,543,WHITE,1,{h:38,onLab:[1332,575]}),
+  // modifiers
+  K("cutoff","Cutoff frequency",1410,213,33,{min:-4,max:4,scale:SCUT,zero:true}),
+  K("emphasis","Emphasis",1532,213,33),
+  K("contour","Amount of contour",1655,213,33),
+  K("fAtt","Filter attack",1410,378,33,{scale:STIME,time:true}),
+  K("fDec","Filter decay",1532,378,33,{scale:STIME,time:true,def:5}),
+  K("fSus","Filter sustain",1655,378,33,{def:5}),
+  K("lAtt","Loudness attack",1410,542,33,{scale:STIME,time:true}),
+  K("lDec","Loudness decay",1532,542,33,{scale:STIME,time:true,def:5}),
+  K("lSus","Loudness sustain",1655,542,33,{def:10}),
+  // output
+  K("vol","Volume",1778,215,30,{def:7}),
+  ON("mainOn","Main out",1886,215,RED,0,{onLab:[1919,248]}),
+  ON("a440","A-440",1778,380,RED,1,{onLab:[1811,411]}),
+  K("phones","Phones volume",1778,542,30,{def:5})
+];
+const DEFS = Object.fromEntries(CONTROLS.map(c => [c.id, c]));
+const INIT = Object.fromEntries(CONTROLS.map(d => [d.id, d.def]));
+
+/* Example presets: starting points shipped with the app, clearly marked, not the user's own. */
+const EXAMPLES = [
+  {id:"ex-init", name:"Init", ex:true, notes:"", values:{}},
+  {id:"ex-bass", name:"Example · Round bass", ex:true, notes:"Example. Osc 2 slightly detuned for beating.",
+    values:{o1Range:2,o1Wave:2,o2Range:2,o2Wave:3,o2Freq:-0.1,m1Vol:10,m1On:0,m2Vol:8,m2On:0,cutoff:-1.5,emphasis:3,contour:5,fAtt:0,fDec:4,fSus:2,lAtt:0,lDec:5,lSus:8,kbd1:0}},
+  {id:"ex-lead", name:"Example · Glide lead", ex:true, notes:"Example. High glide, three ramp oscillators.",
+    values:{glide:3,o1Range:3,o1Wave:2,o2Range:3,o2Wave:2,o2Freq:0.2,o3Range:4,o3Wave:1,o3Freq:0,m1Vol:9,m1On:0,m2Vol:8,m2On:0,m3Vol:6,m3On:0,cutoff:1,emphasis:6,contour:4,fAtt:1,fDec:5,fSus:6,lAtt:0.5,lDec:5,lSus:9,kbd1:0,kbd2:0}},
+  {id:"ex-kick", name:"Example · Filter kick", ex:true, notes:"Example. The filter self-oscillates with emphasis at maximum; mixer closed.",
+    values:{m1Vol:0,m1On:1,emphasis:10,cutoff:-3,contour:10,fAtt:0,fDec:3,fSus:0,lAtt:0,lDec:3,lSus:0,kbd1:0,kbd2:0}}
+];
+const full = v => ({...INIT, ...sanitize(v)});
+function sanitize(v){
+  const out = {};
+  if (!v || typeof v !== "object") return out;
+  for (const [k,x] of Object.entries(v)) {
+    const d = DEFS[k]; if (!d || typeof x !== "number" || !isFinite(x)) continue;
+    if (d.t === "knob") out[k] = Math.round(Math.min(d.max, Math.max(d.min, x))*10)/10;
+    else out[k] = Math.min(d.opts.length-1, Math.max(0, Math.round(x)));
+  }
+  return out;
+}
+
+/* ================= state ================= */
+const S = {patch:{cables:[],labels:{}}, basePatch:{cables:[],labels:{}}, values:{...INIT}, base:{...INIT}, currentId:"ex-init", name:"Init", notes:"", baseName:"Init", baseNotes:"", locked:false};
+const views = {};
+
+/* ================= helpers ================= */
+const $ = s => document.querySelector(s);
+const NS = "http://www.w3.org/2000/svg";
+const P = $("#panel");
+const el = (tag, attrs={}, parent=P) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; };
+const txt = (x, y, s, cls="s", parent=P, extra={}) => { const t = el("text", {x, y, class:cls, ...extra}, parent); t.textContent = s; return t; };
+const fmt = (d,v) => d.t === "knob" ? ((d.zero && v > 0 ? "+" : "") + v.toFixed(1)) : d.opts[v];
+const clampK = (d,v) => Math.round(Math.min(d.max, Math.max(d.min, v))*10)/10;
+const LS = {
+  get(k, f){ try { const s = localStorage.getItem(k); return s == null ? f : JSON.parse(s); } catch { return f; } },
+  set(k, v){ try { localStorage.setItem(k, JSON.stringify(v)); } catch {} }
+};
+let toastT;
+function toast(msg){ const t = $("#toast"); t.textContent = msg; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => t.hidden = true, 2200); }
+const uid = () => "p" + Date.now().toString(36) + Math.random().toString(36).slice(2,7);
+const rad = a => a*Math.PI/180;
+const pol = (cx, cy, r, a) => [cx + Math.sin(rad(a))*r, cy - Math.cos(rad(a))*r];
+function shade(hex, f){ const n = parseInt(hex.slice(1),16); const c = [n>>16, n>>8&255, n&255].map(v => Math.round(f<1 ? v*f : v+(255-v)*(f-1))); return "#" + c.map(v => v.toString(16).padStart(2,"0")).join(""); }
+
+/* ================= static artwork ================= */
+const FLAT = {face:"#1b1c1e", card:"#2a2b2e", inner:"#3a3b3f", knob:"#121315", track:"#3c3d41", label:"#e4e4e4", sub:"#b9bbbf", dim:"#85878c", accent:"#ff3b30"};
+function drawPanel(){
+  el("defs");
+  // flat cheeks + face
+  for (const x of [0, 1968]) el("rect", {x, y:6, width:32, height:693, rx:6, fill:"#6a4127"});
+  el("rect", {x:30, y:4, width:1940, height:697, rx:4, fill:FLAT.face});
+  // section cards
+  const card = (x,y,w,h) => el("rect", {x, y, width:w, height:h, rx:14, fill:FLAT.card});
+  card(55,22,327,136); card(55,167,327,523); card(390,20,462,670); card(860,20,437,670); card(1303,20,410,670); card(1720,20,245,670);
+  el("path", {d:"M1318 498 H1345 V437 H1698", fill:"none", stroke:FLAT.inner, "stroke-width":2});
+  // titles
+  [["CONTROLLERS",217],["OSCILLATOR BANK",621],["MIXER",1077],["MODIFIERS",1532],["OUTPUT",1832]].forEach(([s,x]) => txt(x, 657, s, "title"));
+  // top-left box: USB + MIDI (decorative)
+  el("rect", {x:80, y:86, width:48, height:38, rx:6, fill:"none", stroke:FLAT.dim, "stroke-width":2});
+  el("rect", {x:92, y:96, width:24, height:18, rx:2, fill:FLAT.dim});
+  el("path", {d:"M86 48 h36 M104 40 v16 M98 56 l6 6 6 -6", stroke:FLAT.sub, fill:"none", "stroke-width":2.5, "stroke-linecap":"round"});
+  for (const [x, s] of [[217,"MIDI IN"],[329,"MIDI THRU"]]) {
+    txt(x, 47, s, "t");
+    el("circle", {cx:x, cy:105, r:38, fill:FLAT.face, stroke:FLAT.inner, "stroke-width":3});
+    for (const a of [-90,-45,0,45,90]) { const [px,py] = pol(x, 107, 19, a); el("circle", {cx:px, cy:py, r:3.2, fill:FLAT.dim}); }
+  }
+  // jacks
+  const jacks = [[514,"MOD SOURCE","▼"],[647,"OSC 1 V/OCT","▼"],[780,"LFO CV","▼"],[887,"LFO ∧","▲"],[965,"LFO ⊓","▲"],[1137,"EXT","▼"],[1209,"MIX","▲"],
+    [1388,"CUT CV","▼"],[1460,"FC GATE","▼"],[1532,"FILT CONT","▲"],[1604,"LC GATE","▼"],[1676,"LOUD CONT","▲"],[1778,"LOUD CV","▼"],[1886,"MAIN","▲"]];
+  jacks.forEach(([x,s,arr]) => { txt(x, 47, s, "s"); txt(x, 64, arr, "n", P, {style:"font-size:9px"}); registerJack(s, x, 92, arr === "▼" ? "in" : "out"); });
+  registerJack("PHONES", 1886, 540, "out"); txt(1886, 504, "PHONES", "s");
+  txt(1173, 125, "AUDIO", "n"); txt(1886, 125, "AUDIO", "n");
+  el("path", {d:"M1137 120 C1137 140 1133 150 1133 176", stroke:FLAT.dim, fill:"none", "stroke-width":1.5});
+  el("path", {d:"M1128 168 L1133 179 L1138 168", stroke:FLAT.dim, fill:"none", "stroke-width":1.5});
+  el("rect", {x:1002, y:56, width:96, height:62, rx:10, fill:"none", stroke:FLAT.dim, "stroke-width":2});
+  txt(1050, 87, "RECALL", "t", P, {style:"font-size:19px;letter-spacing:.14em"});
+
+  const L = [
+    [217,180,"TUNE","t"],[132,312,"GLIDE","t"],[299,312,"MOD MIX","t"],
+    [132,521,"MOD DEPTH","t"],[299,521,"LFO RATE","t"],[215,538,"LFO WAVE","s"],
+    [385,212,"OSCILLATOR","s"],[385,226,"MODULATION","s"],[418,486,"OSC 3","s"],[418,500,"CONTROL","s"],
+    [514,132,"RANGE","t"],[647,132,"OSCILLATOR-1","t"],[647,150,"FREQUENCY","t"],[780,132,"WAVEFORM","t"],
+    [647,296,"OSCILLATOR-2","t"],[647,459,"OSCILLATOR-3","t"],
+    [915,149,"OSC 1 VOLUME","t"],[915,312,"OSC 2 VOLUME","t"],[915,475,"OSC 3 VOLUME","t"],
+    [1133,214,"EXT IN","t"],[1133,231,"VOLUME","t"],[1215,268,"OVERLOAD","n"],[1133,377,"NOISE","t"],[1133,394,"VOLUME","t"],[1215,410,"NOISE","s"],
+    [1300,100,"FILTER MODE","s"],[1300,182,"FILTER MOD","s"],[1300,264,"KBD CTRL 1","s"],[1300,346,"KBD CTRL 2","s"],
+    [1300,428,"FILTER DECAY","s"],[1300,510,"LOUD DECAY","s"],
+    [1410,132,"CUTOFF","t"],[1410,150,"FREQUENCY","t"],[1532,150,"EMPHASIS","t"],[1655,132,"AMOUNT","t"],[1655,150,"OF CONTOUR","t"],
+    [1410,312,"ATTACK","t"],[1532,312,"DECAY","t"],[1655,312,"SUSTAIN","t"],[1532,452,"LOUDNESS CONTOUR","t"],
+    [1410,476,"ATTACK","t"],[1532,476,"DECAY","t"],[1655,476,"SUSTAIN","t"],
+    [1778,149,"VOLUME","t"],[1886,149,"MAIN OUT","t"],[1778,268,"POWER","n"],[1778,334,"A-440","s"],[1778,476,"PHONES VOL.","t"]
+  ];
+  L.forEach(([x,y,s,c]) => txt(x, y, s, c));
+  txt(1532, 124, "FILTER", "t", P, {style:"font-size:22px"});
+  txt(1532, 293, "FILTER CONTOUR", "n");
+  el("circle", {cx:1215, cy:290, r:6, fill:"#3a1512"});
+  views._power = el("circle", {cx:1778, cy:290, r:7, fill:FLAT.accent});
+}
+function jack(x, y){
+  el("circle", {cx:x, cy:y, r:19, fill:FLAT.face, stroke:FLAT.inner, "stroke-width":3});
+  el("circle", {cx:x, cy:y, r:8, fill:"#000"});
+}
+
+/* ================= knob (flat: dark disc, value arc, pointer) ================= */
+const A0 = -140, A1 = 140;
+function arcPath(cx, cy, r, a1, a2){
+  if (Math.abs(a2 - a1) < .01) return "";
+  const [s, e] = a1 < a2 ? [a1, a2] : [a2, a1];
+  const [x1,y1] = pol(cx,cy,r,s), [x2,y2] = pol(cx,cy,r,e);
+  return `M${x1} ${y1} A${r} ${r} 0 ${e - s > 180 ? 1 : 0} 1 ${x2} ${y2}`;
+}
+function makeKnob(d){
+  const {x:cx, y:cy, r} = d;
+  const ang = v => A0 + (A1-A0)*(v - d.min)/(d.max - d.min);
+  const ra = r + 7;
+  d.scale.forEach(([v,s]) => { const [x,y] = pol(cx, cy, r+(d.lr||22), ang(v)); txt(x, y, s, "n"); });
+  if (d.zero) { const [x1,y1] = pol(cx,cy,ra+5,0), [x2,y2] = pol(cx,cy,ra+11,0); el("line", {x1,y1,x2,y2, stroke:FLAT.dim, "stroke-width":2}); }
+  const g = el("g", {class:"ctl", role:"slider", tabindex:"0", "aria-label":d.label, "aria-valuemin":d.min, "aria-valuemax":d.max});
+  el("circle", {cx, cy, r:r+16, fill:"transparent"}, g);
+  el("path", {d:arcPath(cx,cy,ra,A0,A1), fill:"none", stroke:FLAT.track, "stroke-width":4, "stroke-linecap":"round"}, g);
+  const arc = el("path", {fill:"none", stroke:FLAT.accent, "stroke-width":4, "stroke-linecap":"round"}, g);
+  el("circle", {cx, cy, r, fill:FLAT.knob, stroke:"#303135", "stroke-width":2}, g);
+  const ptr = el("line", {x1:cx, y1:cy-r*.2, x2:cx, y2:cy-r+4, stroke:FLAT.accent, "stroke-width":3.5, "stroke-linecap":"round"}, g);
+  const ro = el("g", {class:"readout"});
+  el("rect", {x:cx-24, y:cy+r+4, width:48, height:22, fill:"transparent"}, ro);
+  const rt = txt(cx, cy+r+15, "", "ro", ro, {role:"button", "aria-label":"Type value for " + d.label});
+  const dot = el("circle", {cx:cx+r*.95, cy:cy-r*1.05, r:5, class:"diff", visibility:"hidden"});
+  const render = v => {
+    const a = ang(v), from = d.zero ? 0 : A0;
+    arc.setAttribute("d", arcPath(cx, cy, ra, from, a));
+    ptr.setAttribute("transform", `rotate(${a} ${cx} ${cy})`);
+    rt.textContent = fmt(d, v); g.setAttribute("aria-valuenow", v);
+  };
+
+  let start = null, lastTap = 0;
+  g.addEventListener("pointerdown", e => {
+    if (S.locked) return;
+    const now = Date.now();
+    if (now - lastTap < 300) { set(d.id, INIT[d.id]); lastTap = 0; return; }
+    lastTap = now; g.setPointerCapture(e.pointerId);
+    start = {y:e.clientY, x:e.clientX, v:S.values[d.id], k:(d.max-d.min)/260};
+    e.preventDefault();
+  });
+  g.addEventListener("pointermove", e => {
+    if (!start) return;
+    const dy = (start.y - e.clientY) + (e.clientX - start.x)*0.35;
+    set(d.id, clampK(d, start.v + dy * start.k * (e.shiftKey ? .25 : 1)));
+  });
+  const end = () => start = null;
+  g.addEventListener("pointerup", end); g.addEventListener("pointercancel", end);
+  g.addEventListener("wheel", e => { if (S.locked) return; e.preventDefault(); set(d.id, clampK(d, S.values[d.id] - Math.sign(e.deltaY)*0.1)); }, {passive:false});
+  g.addEventListener("keydown", e => {
+    if (S.locked) return; const st = e.shiftKey ? 1 : .1;
+    if (e.key === "ArrowUp" || e.key === "ArrowRight") { set(d.id, clampK(d, S.values[d.id]+st)); e.preventDefault(); }
+    if (e.key === "ArrowDown" || e.key === "ArrowLeft") { set(d.id, clampK(d, S.values[d.id]-st)); e.preventDefault(); }
+  });
+  ro.addEventListener("click", () => { if (!S.locked) editValue(d, rt); });
+  return {render, dot};
+}
+
+/* ================= range / waveform selector ================= */
+function makeRot(d){
+  const {x:cx, y:cy, r} = d, n = d.opts.length;
+  const optEls = d.opts.map((o,i) => {
+    const a = RANGE_ANG[i], [x,y] = pol(cx, cy, r+19, a);
+    const og = el("g", {class:"opt", role:"radio", "aria-label": d.label + " " + (d.wave ? WAVE_NAME[o] : o)});
+    const bg = el("rect", {x:x-15, y:y-11, width:30, height:22, rx:5, class:"optbg"}, og);
+    if (d.wave) el("path", {d:WAVE_PATH[o], transform:`translate(${x-7} ${y-6})`}, og);
+    else txt(x, y, o, "", og);
+    og.addEventListener("pointerdown", e => { e.stopPropagation(); if (!S.locked) set(d.id, i); });
+    return og;
+  });
+  const g = el("g", {class:"ctl", role:"radiogroup", tabindex:"0", "aria-label":d.label});
+  el("circle", {cx, cy, r:r+6, fill:"transparent"}, g);
+  el("circle", {cx, cy, r, fill:FLAT.knob, stroke:"#303135", "stroke-width":2}, g);
+  const ptr = el("line", {x1:cx, y1:cy-r*.15, x2:cx, y2:cy-r-6, stroke:FLAT.accent, "stroke-width":4, "stroke-linecap":"round"}, g);
+  const dot = el("circle", {cx:cx+r*.85, cy:cy+r*.95, r:5, class:"diff", visibility:"hidden"});
+  const render = v => { ptr.setAttribute("transform", `rotate(${RANGE_ANG[v]} ${cx} ${cy})`); optEls.forEach((e,i) => { e.classList.toggle("sel", i===v); e.setAttribute("aria-checked", i===v); }); };
+  let start = null;
+  g.addEventListener("pointerdown", e => { if (S.locked) return; g.setPointerCapture(e.pointerId); start = {y:e.clientY, x:e.clientX, v:S.values[d.id], moved:false}; e.preventDefault(); });
+  g.addEventListener("pointermove", e => {
+    if (!start) return;
+    const dy = (start.y - e.clientY) + (e.clientX - start.x)*.5;
+    if (Math.abs(dy) > 6) start.moved = true;
+    const v = Math.min(n-1, Math.max(0, start.v + Math.round(dy/30)));
+    if (v !== S.values[d.id]) set(d.id, v);
+  });
+  g.addEventListener("pointerup", () => { if (start && !start.moved) set(d.id, (S.values[d.id]+1) % n); start = null; });
+  g.addEventListener("pointercancel", () => start = null);
+  g.addEventListener("keydown", e => {
+    if (S.locked) return;
+    if (e.key === "ArrowUp" || e.key === "ArrowRight") { set(d.id, Math.min(n-1, S.values[d.id]+1)); e.preventDefault(); }
+    if (e.key === "ArrowDown" || e.key === "ArrowLeft") { set(d.id, Math.max(0, S.values[d.id]-1)); e.preventDefault(); }
+  });
+  return {render, dot};
+}
+
+/* ================= switches (flat pills; the hardware colour marks the active state) ================= */
+const FLAT_COL = {[RED]:"#ff3b30", [BLUE]:"#4b8dff", [WHITE]:"#f1f1f1", [BLACK]:"#d6d6d6"};
+const SHORT = {modSrcA:["OSC 3","F.EG"], modSrcB:["NOISE","LFO"], noiseType:["WHT","PINK"], filterMode:["LO","HI"], lfoWave:["SQR","TRI"]};
+function makeRocker(d){
+  const {x:cx, y:cy, color} = d, col = FLAT_COL[color] || FLAT.accent;
+  const isOnOff = d.opts[0] === "ON";
+  const vert = !!d.vert, two = !isOnOff;
+  const w = two && !vert ? Math.max(d.w, 104) : d.w, h = isOnOff ? Math.min(d.h, 38) : d.h;
+  const x = cx-w/2, y = cy-h/2;
+  const g = el("g", {class:"rk", role:"switch", tabindex:"0", "aria-label":d.label});
+  el("rect", {x:x-6, y:y-6, width:w+12, height:h+12, fill:"transparent"}, g);
+  const segs = [];
+  if (isOnOff) {
+    const r = el("rect", {x, y, width:w, height:h, rx:7, "stroke-width":2}, g);
+    const t = txt(cx, cy+.5, "", "rkt", g);
+    segs.push({r, t});
+  } else {
+    const short = SHORT[d.id] || d.opts;
+    for (let i = 0; i < 2; i++) {
+      const sx = vert ? x : x + i*w/2, sy = vert ? y + i*h/2 : y, sw = vert ? w : w/2, sh = vert ? h/2 : h;
+      const r = el("rect", {x:sx+1, y:sy+1, width:sw-2, height:sh-2, rx:6, "stroke-width":2}, g);
+      let t;
+      if (d.icons) t = el("path", {d: i === 0 ? `M${sx+sw/2-9} ${sy+sh/2+5} V${sy+sh/2-5} H${sx+sw/2} V${sy+sh/2+5} H${sx+sw/2+9}` : `M${sx+sw/2-9} ${sy+sh/2+5} L${sx+sw/2} ${sy+sh/2-5} L${sx+sw/2+9} ${sy+sh/2+5}`, fill:"none", "stroke-width":2.2, "stroke-linejoin":"round"}, g);
+      else t = txt(sx+sw/2, sy+sh/2+.5, short[i], "rkt", g, vert ? {style:"font-size:12px"} : {});
+      segs.push({r, t});
+    }
+  }
+  const dot = el("circle", {cx:x+w+4, cy:y-4, r:5, class:"diff", visibility:"hidden"});
+  const paint = (seg, active) => {
+    const ink = active ? (color === WHITE || color === BLACK ? "#141414" : "#ffffff") : "#a3a5aa";
+    seg.r.setAttribute("fill", active ? col : "#3b3c40");
+    seg.r.setAttribute("stroke", active ? col : "#3b3c40");
+    if (seg.t.tagName === "path") seg.t.setAttribute("stroke", ink);
+    else seg.t.style.fill = ink;
+  };
+  const render = v => {
+    if (isOnOff) { const on = v === 0; segs[0].t.textContent = on ? "ON" : "OFF"; paint(segs[0], on); g.setAttribute("aria-checked", on);
+      if (d.id === "mainOn" && views._power) views._power.setAttribute("fill", on ? FLAT.accent : "#3a1512"); }
+    else { segs.forEach((s,i) => paint(s, i === v)); g.setAttribute("aria-checked", v === 0); }
+  };
+  const flip = () => { if (!S.locked) set(d.id, S.values[d.id] ? 0 : 1); };
+  g.addEventListener("click", flip);
+  g.addEventListener("keydown", e => { if (e.key === " " || e.key === "Enter") { e.preventDefault(); flip(); } });
+  return {render, dot};
+}
+
+/* ================= patch cables ================= */
+const JACKS = {};      // id -> {x, y, name, dir}
+const JACK_IDS = {"MOD SOURCE":"modSource","OSC 1 V/OCT":"osc1Voct","LFO CV":"lfoCv","LFO ∧":"lfoTri","LFO ⊓":"lfoSqr","EXT":"extIn","MIX":"mixOut",
+  "CUT CV":"cutCv","FC GATE":"fcGate","FILT CONT":"filtCont","LC GATE":"lcGate","LOUD CONT":"loudCont","LOUD CV":"loudCv","MAIN":"mainOut","PHONES":"phones"};
+const CABLE_COL = ["#ff3b30","#ffcc00","#34c759","#4b8dff","#af52de","#ff9f0a","#5ac8fa","#ff2d55"];
+const emptyPatch = () => ({cables:[], labels:{}, pos:{}});
+const clampPos = ([dx,dy]) => [Math.max(-150, Math.min(150, Math.round(dx))), Math.max(-80, Math.min(150, Math.round(dy)))];
+function cleanPatch(p){
+  const out = emptyPatch(); if (!p || typeof p !== "object") return out;
+  const used = new Set();
+  (Array.isArray(p.cables) ? p.cables : []).forEach(c => {
+    if (!Array.isArray(c) || c.length !== 2) return; const [a,b] = c;
+    if (!JACKS[a] || !JACKS[b] || a === b || used.has(a) || used.has(b)) return;
+    used.add(a); used.add(b); out.cables.push([a,b]);
+  });
+  if (p.labels && typeof p.labels === "object") for (const [k,v] of Object.entries(p.labels)) if (JACKS[k] && !used.has(k) && typeof v === "string" && v.trim()) out.labels[k] = v.slice(0,60);
+  if (p.pos && typeof p.pos === "object") for (const [k,v] of Object.entries(p.pos)) if (out.labels[k] && Array.isArray(v) && v.length === 2 && v.every(n => typeof n === "number" && isFinite(n))) out.pos[k] = clampPos(v);
+  return out;
+}
+const patchKey = p => JSON.stringify([p.cables.map(c => [...c].sort().join(">")).sort(), Object.keys(p.labels).sort().map(k => k+"="+p.labels[k]+"@"+(p.pos&&p.pos[k]||""))]);
+let cableLayer, tagLayer, tempCable;
+function registerJack(name, x, y, dir){
+  const id = JACK_IDS[name]; JACKS[id] = {x, y, name, dir};
+  const g = el("g", {class:"jk", role:"button", tabindex:"0", "aria-label":"Jack " + name});
+  el("circle", {cx:x, cy:y, r:24, fill:"transparent"}, g);
+  el("circle", {cx:x, cy:y, r:19, fill:FLAT.face, stroke:FLAT.inner, "stroke-width":3}, g);
+  JACKS[id].ring = el("circle", {cx:x, cy:y, r:19, fill:"none", stroke:"transparent", "stroke-width":3}, g);
+  el("circle", {cx:x, cy:y, r:8, fill:"#000"}, g);
+  let start = null;
+  g.addEventListener("pointerdown", e => {
+    if (S.locked) return; e.preventDefault(); g.setPointerCapture(e.pointerId);
+    start = {x:e.clientX, y:e.clientY, moved:false};
+  });
+  g.addEventListener("pointermove", e => {
+    if (!start) return;
+    if (Math.hypot(e.clientX-start.x, e.clientY-start.y) > 8) start.moved = true;
+    if (start.moved) { const pt = svgPt(e); tempCable.setAttribute("d", cablePath(x, y, pt.x, pt.y)); tempCable.setAttribute("visibility", "visible"); }
+  });
+  g.addEventListener("pointerup", e => {
+    if (!start) return; const moved = start.moved; start = null; tempCable.setAttribute("visibility", "hidden");
+    if (!moved) { openJack(id); return; }
+    const pt = svgPt(e); let best = null, bd = 34;
+    for (const [jid, j] of Object.entries(JACKS)) { const d = Math.hypot(j.x-pt.x, j.y-pt.y); if (d < bd && jid !== id) { bd = d; best = jid; } }
+    if (best) connect(id, best);
+  });
+  g.addEventListener("pointercancel", () => { start = null; tempCable.setAttribute("visibility", "hidden"); });
+  g.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openJack(id); } });
+}
+function svgPt(e){ const m = P.getScreenCTM().inverse(); const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(m); return {x:p.x, y:p.y}; }
+function cablePath(x1, y1, x2, y2){ const sag = Math.min(160, 40 + Math.hypot(x2-x1, y2-y1)*.25); return `M${x1} ${y1} C${x1} ${y1+sag} ${x2} ${y2+sag} ${x2} ${y2}`; }
+function connect(a, b){
+  const cables = S.patch.cables.filter(c => !c.includes(a) && !c.includes(b));
+  cables.push([a, b]);
+  const labels = {...S.patch.labels}, pos = {...S.patch.pos};
+  [a, b].forEach(j => { delete labels[j]; delete pos[j]; });   // internal connections carry no label
+  S.patch = {cables, labels, pos};
+  patchChanged(); toast(`Patched ${JACKS[a].name} → ${JACKS[b].name}`);
+}
+function patchChanged(){ renderPatch(); refreshDirty(); saveDraft(); }
+function renderPatch(){
+  cableLayer.textContent = ""; tagLayer.textContent = "";
+  Object.values(JACKS).forEach(j => j.ring.setAttribute("stroke", "transparent"));
+  S.patch.cables.forEach(([a,b], i) => {
+    const A = JACKS[a], B = JACKS[b], col = CABLE_COL[i % CABLE_COL.length];
+    el("path", {d:cablePath(A.x, A.y, B.x, B.y), fill:"none", stroke:"#000", "stroke-opacity":".35", "stroke-width":10, "stroke-linecap":"round", transform:"translate(0 3)"}, cableLayer);
+    el("path", {d:cablePath(A.x, A.y, B.x, B.y), fill:"none", stroke:col, "stroke-width":7, "stroke-linecap":"round", opacity:".92"}, cableLayer);
+    [A,B].forEach(J => { el("circle", {cx:J.x, cy:J.y, r:11, fill:col, stroke:"#111", "stroke-width":2}, cableLayer); J.ring.setAttribute("stroke", col); });
+  });
+  Object.keys(S.patch.labels).forEach((id, k) => {
+    // external connection: the cable leaves the panel straight up (down for the phones jack, at the bottom)
+    if (S.patch.cables.some(c => c.includes(id))) return;
+    const J = JACKS[id], col = CABLE_COL[(S.patch.cables.length + k) % CABLE_COL.length];
+    const y2 = id === "phones" ? 705 : 0;
+    el("line", {x1:J.x+3, y1:J.y, x2:J.x+3, y2, stroke:"#000", "stroke-opacity":".35", "stroke-width":10}, cableLayer);
+    el("line", {x1:J.x, y1:J.y, x2:J.x, y2, stroke:col, "stroke-width":7, opacity:".92"}, cableLayer);
+    el("circle", {cx:J.x, cy:J.y, r:11, fill:col, stroke:"#111", "stroke-width":2}, cableLayer);
+    J.ring.setAttribute("stroke", col);
+  });
+  for (const [id, label] of Object.entries(S.patch.labels)) {
+    const J = JACKS[id]; const s = label.length > 16 ? label.slice(0,15) + "…" : label;
+    const w = Math.max(40, s.length*7.2 + 16), [dx, dy] = S.patch.pos[id] || [0, 33];
+    const lead = el("line", {x1:J.x, y1:J.y, x2:J.x+dx, y2:J.y+dy, stroke:"#f1f1f1", "stroke-width":1.5, "stroke-dasharray":"4 4", style:"pointer-events:none"}, tagLayer);
+    const tg = el("g", {class:"tagg", role:"button", tabindex:"0", "aria-label":"Label " + label + ", drag to move"}, tagLayer);
+    el("rect", {x:J.x-w/2, y:-10, width:w, height:20, rx:5, fill:"#f1f1f1"}, tg);
+    const t = txt(J.x, 0, s, "tag", tg); t.style.fill = "#141414";
+    const place = (ox, oy) => { tg.setAttribute("transform", `translate(${ox} ${J.y+oy})`); lead.setAttribute("x2", J.x+ox); lead.setAttribute("y2", J.y+oy); lead.setAttribute("visibility", Math.hypot(ox, oy-33) < 6 ? "hidden" : "visible"); };
+    place(dx, dy);
+    let st = null;
+    tg.addEventListener("pointerdown", e => { if (S.locked) return; e.preventDefault(); e.stopPropagation(); tg.setPointerCapture(e.pointerId); const pt = svgPt(e); st = {px:pt.x, py:pt.y, dx, dy, cur:[dx,dy], moved:false}; });
+    tg.addEventListener("pointermove", e => { if (!st) return; const pt = svgPt(e); const np = clampPos([st.dx + pt.x - st.px, st.dy + pt.y - st.py]); if (Math.hypot(pt.x-st.px, pt.y-st.py) > 4) st.moved = true; st.cur = np; place(np[0], np[1]); });
+    tg.addEventListener("pointerup", () => { if (!st) return; const {moved, cur} = st; st = null;
+      if (!moved) { openJack(id); return; }
+      S.patch = {...S.patch, pos:{...S.patch.pos, [id]:cur}}; patchChanged(); });
+    tg.addEventListener("pointercancel", () => { st = null; renderPatch(); });
+    tg.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openJack(id); } });
+    J.ring.setAttribute("stroke", J.ring.getAttribute("stroke") === "transparent" ? "#f1f1f1" : J.ring.getAttribute("stroke"));
+  }
+  const pd = $("#patchDiff"); if (pd) pd.hidden = patchKey(S.patch) === patchKey(S.basePatch);
+}
+function openJack(id){
+  closePop();
+  const J = JACKS[id], cable = S.patch.cables.find(c => c.includes(id));
+  const other = cable ? JACKS[cable[0] === id ? cable[1] : cable[0]].name : null;
+  const pop = document.createElement("form"); pop.className = "pop jpop"; pop.id = "pop";
+  const h = document.createElement("div"); h.className = "jh"; h.textContent = J.name + (J.dir === "in" ? " · input" : " · output");
+  const info = document.createElement("div"); info.className = "ji";
+  info.textContent = other ? `Cable to ${other}. Internal connections have no label.` : "Drag from this jack to another to patch a cable, or label an external connection below.";
+  const lab = document.createElement("label"); lab.htmlFor = "jlabel"; lab.textContent = "External connection label";
+  const inp = document.createElement("input"); inp.id = "jlabel"; inp.type = "text"; inp.maxLength = 60; inp.placeholder = "e.g. CV from sequencer"; inp.value = S.patch.labels[id] || ""; inp.autocomplete = "off";
+  const row = document.createElement("div"); row.className = "btns";
+  const ok = document.createElement("button"); ok.type = "submit"; ok.className = "btn primary"; ok.textContent = "Done";
+  row.appendChild(ok);
+  if (cable) { const dc = document.createElement("button"); dc.type = "button"; dc.className = "btn"; dc.textContent = "Remove cable";
+    dc.addEventListener("click", () => { S.patch = {...S.patch, cables:S.patch.cables.filter(c => c !== cable)}; patchChanged(); closePop(); toast("Cable removed"); }); row.appendChild(dc); }
+  if (S.patch.labels[id]) { const cl = document.createElement("button"); cl.type = "button"; cl.className = "btn"; cl.textContent = "Clear label";
+    cl.addEventListener("click", () => { const labels = {...S.patch.labels}; delete labels[id]; const pos = {...S.patch.pos}; delete pos[id]; S.patch = {...S.patch, labels, pos}; patchChanged(); closePop(); }); row.appendChild(cl); }
+  if (cable) pop.append(h, info, row); else pop.append(h, info, lab, inp, row);
+  document.body.appendChild(pop);
+  const r = J.ring.getBoundingClientRect(), pw = pop.offsetWidth, ph = pop.offsetHeight;
+  pop.style.left = Math.max(8, Math.min(innerWidth - pw - 8, r.left + r.width/2 - pw/2)) + "px";
+  pop.style.top = (r.bottom + 10 + ph < innerHeight ? r.bottom + 10 : Math.max(8, r.top - ph - 10)) + "px";
+  if (!cable) inp.focus();
+  pop.addEventListener("submit", e => {
+    e.preventDefault(); if (cable) { closePop(); return; } const v = inp.value.trim(); const labels = {...S.patch.labels};
+    const pos = {...S.patch.pos};
+    if (v) labels[id] = v.slice(0,60); else { delete labels[id]; delete pos[id]; }
+    S.patch = {...S.patch, labels, pos}; patchChanged(); closePop();
+  });
+  setTimeout(() => document.addEventListener("pointerdown", outside, true), 0);
+}
+
+/* ================= build ================= */
+function build(){
+  drawPanel();
+  CONTROLS.forEach(d => { views[d.id] = d.t === "knob" ? makeKnob(d) : d.t === "rot" ? makeRot(d) : makeRocker(d); });
+  cableLayer = el("g", {style:"pointer-events:none"}); tagLayer = el("g");
+  tempCable = el("path", {fill:"none", stroke:"#fff", "stroke-width":6, "stroke-dasharray":"10 8", "stroke-linecap":"round", visibility:"hidden", style:"pointer-events:none"});
+}
+function set(id, v){
+  if (S.values[id] === v) return;
+  S.values[id] = v; views[id].render(v); markDiff(id); refreshDirty(); saveDraft();
+}
+function renderAll(){ CONTROLS.forEach(d => { views[d.id].render(S.values[d.id]); markDiff(d.id); }); renderPatch(); refreshDirty(); }
+function markDiff(id){ views[id].dot.setAttribute("visibility", S.values[id] !== S.base[id] ? "visible" : "hidden"); }
+function isDirty(){ return patchKey(S.patch) !== patchKey(S.basePatch) || S.name !== S.baseName || S.notes !== S.baseNotes || Object.keys(INIT).some(k => S.values[k] !== S.base[k]); }
+function refreshDirty(){ $("#dirty").hidden = !isDirty(); }
+function fit(){ const sc = $("#scaler"); P.classList.toggle("pan", sc.scrollWidth > sc.clientWidth + 2); }
+
+/* ================= value editor ================= */
+function editValue(d, anchor){
+  closePop();
+  const r = anchor.getBoundingClientRect();
+  const pop = document.createElement("form"); pop.className = "pop"; pop.id = "pop";
+  const inp = document.createElement("input"); inp.type = "number"; inp.step = "0.1"; inp.min = d.min; inp.max = d.max; inp.value = S.values[d.id]; inp.id = "popval"; inp.inputMode = "decimal";
+  inp.setAttribute("aria-label", d.label);
+  const ok = document.createElement("button"); ok.className = "btn primary"; ok.type = "submit"; ok.textContent = "OK";
+  pop.append(inp, ok); document.body.appendChild(pop);
+  const pw = pop.offsetWidth;
+  pop.style.left = Math.max(8, Math.min(innerWidth - pw - 8, r.left + r.width/2 - pw/2)) + "px";
+  pop.style.top = Math.min(innerHeight - 70, r.bottom + 8) + "px";
+  inp.focus(); inp.select();
+  pop.addEventListener("submit", e => { e.preventDefault(); const x = parseFloat(String(inp.value).replace(",", ".")); if (isFinite(x)) set(d.id, clampK(d, x)); closePop(); });
+  setTimeout(() => document.addEventListener("pointerdown", outside, true), 0);
+}
+function outside(e){ const p = $("#pop"); if (p && !p.contains(e.target)) closePop(); }
+function closePop(){ const p = $("#pop"); if (p) p.remove(); document.removeEventListener("pointerdown", outside, true); }
+
+/* ================= preset archive =================
+   Presets live as one JSON file each in presets/ of a GitHub repository, public or private.
+   Writing, and reading a private archive, needs a fine-grained token limited to that repository,
+   kept in this browser's localStorage. Every preset is also cached here, so saved work survives offline.
+   The archive doesn't depend on where this page is hosted: to move it, change these two values. */
+const ARCHIVE = {owner:"brickworldhub", repo:"model-d-recall"};
+const API = `https://api.github.com/repos/${ARCHIVE.owner}/${ARCHIVE.repo}`;
+const RAW = `https://raw.githubusercontent.com/${ARCHIVE.owner}/${ARCHIVE.repo}`;
+const PKEY = "mdrecall.presets.v2", DKEY = "mdrecall.draft.v2", TKEY = "mdrecall.ghkey.v1", GKEY = "mdrecall.deleted.v1";
+const ID_RE = /^[\w-]{1,60}$/;
+const GRACE = 120000;   // GitHub can briefly list the state before our own write
+const newId = name => (String(name||"").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0,40).replace(/-$/, "") || "preset") + "-" + uid();
+const b64 = str => { let b = ""; new TextEncoder().encode(str).forEach(c => b += String.fromCharCode(c)); return btoa(b); };
+const fileText = p => JSON.stringify({format:"d-recall-preset", version:1, ...strip(p)}, null, 2) + "\n";
+const Store = {
+  list: LS.get(PKEY, []).filter(p => p && p.id && p.values),
+  gone: LS.get(GKEY, {}),            // id -> {at, done}: deletions to send, or just sent
+  key: LS.get(TKEY, ""), isPrivate: null, queue: Promise.resolve(),
+  persist(){ LS.set(PKEY, this.list); LS.set(GKEY, this.gone); renderList(); },
+  init(){
+    this.sync();
+    addEventListener("online", () => this.sync());
+    document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && Date.now() - this.lastSync > 60000) this.sync(); });
+  },
+  async gh(path, opt = {}){
+    const headers = {Accept:"application/vnd.github+json", ...opt.headers};
+    if (this.key) headers.Authorization = "Bearer " + this.key;
+    let r;
+    try { r = await fetch(API + path, {cache:"no-store", ...opt, headers}); }
+    catch { throw {msg:"Offline: showing the presets on this device"}; }
+    if (r.ok) return r;
+    const limited = r.status === 429 || r.status === 403 && r.headers.get("x-ratelimit-remaining") === "0";
+    throw {status:r.status, msg: r.status === 401 ? "GitHub key expired or not valid: enter a new one"
+      : limited ? "GitHub is limiting requests: try again later"
+      : r.status === 403 ? "This key can't write to the archive"
+      : r.status === 404 ? (this.key ? "This key can't open the preset archive" : "Private archive: add your GitHub key to see the presets") : "GitHub error " + r.status};
+  },
+  /* one job at a time, so writes never overtake each other */
+  run(job){ const p = this.queue.then(job); this.queue = p.catch(() => {}); return p; },
+  sync(){
+    this.lastSync = Date.now();
+    return this.run(async () => {
+      try {
+        setStatus(false, "Checking GitHub…");
+        if (this.key && this.isPrivate === null) { this.isPrivate = !!(await (await this.gh("")).json()).private; renderKey(); }
+        const skipped = await this.pull();
+        await this.push();
+        const waiting = this.list.filter(p => p.pending).length;
+        setStatus(!waiting, waiting ? "Some presets are waiting to upload" : skipped ? `${skipped} preset files couldn't be read` : this.key ? "Synced with GitHub" : "Presets loaded from GitHub (read-only)");
+        return true;
+      } catch (e) { setStatus(false, e && e.msg || "Couldn't sync with GitHub"); return false; }
+    });
+  },
+  async pull(){
+    const commit = (await (await this.gh("/commits/HEAD", {headers:{Accept:"application/vnd.github.sha"}})).text()).trim();
+    const tree = (await (await this.gh(`/git/trees/${commit}?recursive=1`)).json()).tree || [];
+    const remote = new Map();
+    tree.forEach(f => { const m = f.type === "blob" && f.path.match(/^presets\/([\w-]{1,60})\.json$/); if (m) remote.set(m[1], f.sha); });
+    const now = Date.now(), fresh = t => t && now - t < GRACE;
+    for (const id of Object.keys(this.gone)) {
+      const g = this.gone[id];
+      if (g.done && !fresh(g.at)) delete this.gone[id];
+      else if (!g.done && !remote.has(id)) delete this.gone[id];
+    }
+    const want = [];
+    for (const [id, sha] of remote) {
+      if (this.gone[id]) continue;
+      const mine = this.list.find(p => p.id === id);
+      if (mine && (mine.sha === sha || fresh(mine.pushedAt))) continue;
+      want.push([id, sha]);
+    }
+    let skipped = 0;
+    const got = await Promise.all(want.map(async ([id, sha]) => {
+      try {
+        const r = this.key ? await this.gh("/git/blobs/" + sha, {headers:{Accept:"application/vnd.github.raw+json"}}) : await fetch(`${RAW}/${commit}/presets/${id}.json`);
+        if (!r.ok) throw 0;
+        const o = await r.json(); if (!o || typeof o.values !== "object" || !o.values) throw 0;
+        return {id, ...strip(o), sha};
+      } catch { skipped++; return null; }
+    }));
+    for (const r of got) {
+      if (!r) continue;
+      const i = this.list.findIndex(p => p.id === r.id), mine = this.list[i];
+      if (mine && mine.pending && fileText(mine) !== fileText(r)) {
+        // changed here and on another device: keep both
+        const name = uniqueName(mine.name + " (other version)"), id = newId(name);
+        this.list.push({...mine, id, name, sha:undefined, pushedAt:undefined, pending:true});
+        if (S.currentId === mine.id) { S.currentId = id; if (S.name === S.baseName) S.name = name; S.baseName = name; $("#pname").value = S.name; saveDraft(); }
+      }
+      if (mine) this.list[i] = r; else this.list.push(r);
+      if (S.currentId === r.id && !isDirty()) loadPreset(r);
+    }
+    // removed from the archive by another device
+    this.list = this.list.filter(p => {
+      if (!p.sha || remote.has(p.id) || fresh(p.pushedAt)) return true;
+      if (p.pending) { p.sha = undefined; return true; }
+      return false;
+    });
+    this.persist();
+    return skipped;
+  },
+  async push(){
+    if (!this.key) return;
+    for (const id of Object.keys(this.gone)) {
+      const g = this.gone[id]; if (g.done) continue;
+      try { await this.gh(`/contents/presets/${id}.json`, {method:"DELETE", body:JSON.stringify({message:"Delete preset " + id, sha:g.sha})}); }
+      catch (e) { if (e.status === 409 || e.status === 422) { delete this.gone[id]; this.persist(); continue; } if (e.status !== 404) throw e; }   // edited elsewhere since: the next refresh brings it back
+      g.done = true; g.at = Date.now(); this.persist();
+    }
+    for (const p of this.list.filter(p => p.pending)) {
+      let r;
+      try {
+        r = await (await this.gh(`/contents/presets/${p.id}.json`, {method:"PUT", body:JSON.stringify({message:(p.sha ? "Update" : "Add") + " preset " + p.name, content:b64(fileText(p)), sha:p.sha})})).json();
+      } catch (e) { if (e.status === 409 || e.status === 422) { p.pushedAt = undefined; continue; } throw e; }   // changed elsewhere: the next refresh keeps both
+      const now = this.list.find(x => x.id === p.id);
+      if (now) { now.sha = r.content.sha; now.pushedAt = Date.now(); if (now === p) now.pending = false; }
+      else this.gone[p.id] = {sha:r.content.sha, at:Date.now(), done:false};   // deleted while it was uploading
+      this.persist();
+    }
+  },
+  put(p){
+    const i = this.list.findIndex(x => x.id === p.id);
+    if (i >= 0) { p.sha = this.list[i].sha; p.pushedAt = this.list[i].pushedAt; this.list[i] = p; } else this.list.push(p);
+    p.pending = !!this.key;
+    this.persist();
+    if (this.key) this.sync();
+  },
+  publish(id){ const p = this.list.find(x => x.id === id); if (p) { p.pending = true; this.persist(); this.sync(); } },
+  del(id){
+    const p = this.list.find(x => x.id === id); if (!p) return;
+    this.list = this.list.filter(x => x !== p);
+    if (p.sha) this.gone[id] = {sha:p.sha, at:Date.now(), done:false};
+    this.persist();
+    if (p.sha) this.sync();
+  },
+  /* a key is accepted only if it can really write: an unreferenced blob leaves no trace in the repository */
+  async connect(key){
+    const old = this.key; this.key = key;
+    try { await this.gh("/git/blobs", {method:"POST", body:JSON.stringify({content:"d-recall key check", encoding:"utf-8"})}); }
+    catch (e) { this.key = old; throw e.status === 404 ? {msg:"This key can't write to the archive"} : e.status ? e : {msg:"Offline: connect to the internet to add the key"}; }
+    LS.set(TKEY, key); return this.sync();
+  },
+  disconnect(){ this.key = ""; this.isPrivate = null; try { localStorage.removeItem(TKEY); } catch {} this.sync(); }
+};
+const strip = p => ({name:String(p.name||"Untitled").slice(0,120), notes:String(p.notes||"").slice(0,4000), values:sanitize(p.values), patch:cleanPatch(p.patch), createdAt:+p.createdAt||Date.now(), updatedAt:+p.updatedAt||Date.now()});
+function setStatus(cloud, text){ const s = $("#status"); s.classList.toggle("cloud", cloud); s.querySelector("span").textContent = text; }
+
+/* ================= preset actions ================= */
+function loadPreset(p){
+  S.values = full(p.values); S.base = {...S.values}; S.patch = cleanPatch(p.patch); S.basePatch = cleanPatch(p.patch);
+  S.currentId = p.id; S.name = S.baseName = p.name; S.notes = S.baseNotes = p.notes || "";
+  $("#pname").value = S.name; $("#notes").value = S.notes;
+  renderAll(); saveDraft(); renderList();
+}
+function snapshot(id, name){
+  const prev = Store.list.find(x => x.id === id);
+  return {id, name: name || "Untitled", notes:S.notes, values:{...S.values}, patch:cleanPatch(S.patch), createdAt: prev ? prev.createdAt : Date.now(), updatedAt: Date.now()};
+}
+async function save(asCopy){
+  const cur = Store.list.find(p => p.id === S.currentId);
+  const isEx = !cur || (cur.sha && !Store.key);   // archive presets are read-only without a key: keep the edit as a new one here
+  let name = (S.name || "").trim() || "Untitled";
+  if (asCopy || isEx) {
+    if (asCopy || name === S.baseName && isEx) name = uniqueName(asCopy ? name + " (copy)" : name.replace(/^Example · /, ""));
+    const p = snapshot(newId(name), name);
+    await Store.put(p); afterSave(p); toast(`Saved as “${p.name}”`);
+  } else {
+    const p = snapshot(S.currentId, name);
+    await Store.put(p); afterSave(p); toast("Preset saved");
+  }
+}
+function afterSave(p){ S.currentId = p.id; S.name = S.baseName = p.name; S.baseNotes = S.notes; S.base = {...S.values}; S.basePatch = cleanPatch(S.patch); $("#pname").value = p.name; renderAll(); saveDraft(); renderList(); }
+function uniqueName(n){ const names = new Set(Store.list.map(p => p.name)); if (!names.has(n)) return n; let i = 2; while (names.has(`${n} ${i}`)) i++; return `${n} ${i}`; }
+
+function saveDraft(){ LS.set(DKEY, {values:S.values, base:S.base, currentId:S.currentId, name:S.name, notes:S.notes, baseName:S.baseName, baseNotes:S.baseNotes, patch:S.patch, basePatch:S.basePatch}); }
+function restoreDraft(){
+  const d = LS.get(DKEY, null);
+  if (!d || !d.values) { loadPreset(EXAMPLES[0]); return; }
+  S.values = full(d.values); S.base = full(d.base); S.patch = cleanPatch(d.patch); S.basePatch = cleanPatch(d.basePatch); S.currentId = d.currentId || "ex-init";
+  S.name = d.name || ""; S.notes = d.notes || ""; S.baseName = d.baseName || ""; S.baseNotes = d.baseNotes || "";
+  $("#pname").value = S.name; $("#notes").value = S.notes; renderAll();
+}
+
+/* ================= drawer / list ================= */
+const ICON = {
+  up:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 16V4M7 9l5-5 5 5M4 16v4h16v-4"/></svg>',
+  dup:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M4 16V5a1 1 0 0 1 1-1h11"/></svg>',
+  del:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>'
+};
+function openDrawer(){ $("#drawer").hidden = false; $("#scrim").hidden = false; renderList(); }
+function closeDrawer(){ $("#drawer").hidden = true; $("#scrim").hidden = true; }
+function renderList(){
+  const host = $("#list"); if ($("#drawer").hidden) return;
+  const q = $("#search").value.trim().toLowerCase();
+  host.textContent = "";
+  const mine = Store.list.filter(p => !q || p.name.toLowerCase().includes(q)).sort((a,b) => (b.updatedAt||0) - (a.updatedAt||0));
+  const g1 = document.createElement("div"); g1.className = "grp"; g1.textContent = `Presets (${Store.list.length})`; host.appendChild(g1);
+  if (!mine.length) {
+    const e = document.createElement("div"); e.className = "empty";
+    e.textContent = q ? "No presets match that name." : "No presets yet. Set the panel to match your Model-D, name it and tap Save.";
+    host.appendChild(e);
+  }
+  mine.forEach(p => host.appendChild(item(p, false)));
+  const ex = EXAMPLES.filter(p => !q || p.name.toLowerCase().includes(q));
+  if (ex.length) { const g2 = document.createElement("div"); g2.className = "grp"; g2.textContent = "Starter examples"; host.appendChild(g2); ex.forEach(p => host.appendChild(item(p, true))); }
+}
+function item(p, isEx){
+  const row = document.createElement("div"); row.className = "item" + (p.id === S.currentId ? " cur" : "");
+  const main = document.createElement("button"); main.type = "button"; main.className = "main";
+  const nm = document.createElement("span"); nm.className = "nm"; nm.textContent = p.name;
+  const dt = document.createElement("span"); dt.className = "dt";
+  dt.textContent = isEx ? "Example, read-only" : "Edited " + new Date(p.updatedAt || Date.now()).toLocaleString("en-GB", {day:"numeric", month:"short", hour:"2-digit", minute:"2-digit"}) + " · " + (p.pending ? "waiting to upload" : p.sha ? "on GitHub" : "this device only");
+  main.append(nm, dt);
+  main.addEventListener("click", () => tryLoad(p, main, dt));
+  row.appendChild(main);
+  if (!isEx) {
+    const dup = document.createElement("button"); dup.type = "button"; dup.className = "ib"; dup.innerHTML = ICON.dup; dup.setAttribute("aria-label", "Duplicate " + p.name);
+    dup.addEventListener("click", async () => { const c = {...p, id:newId(p.name), sha:undefined, pending:false, pushedAt:undefined, name:uniqueName(p.name + " (copy)"), createdAt:Date.now(), updatedAt:Date.now()}; await Store.put(c); toast("Duplicated"); });
+    const del = document.createElement("button"); del.type = "button"; del.className = "ib del"; del.innerHTML = ICON.del; del.setAttribute("aria-label", "Delete " + p.name);
+    let armT;
+    del.addEventListener("click", async () => {
+      if (!del.classList.contains("arm")) { del.classList.add("arm"); del.setAttribute("aria-label", "Tap again to delete"); dt.textContent = "Tap the bin again to delete"; armT = setTimeout(() => renderList(), 3000); return; }
+      clearTimeout(armT); await Store.del(p.id);
+      if (S.currentId === p.id) { S.currentId = "unsaved"; refreshDirty(); }
+      toast(`Deleted “${p.name}”`);
+    });
+    if (Store.key && !p.sha && !p.pending) {
+      const up = document.createElement("button"); up.type = "button"; up.className = "ib up"; up.innerHTML = ICON.up; up.setAttribute("aria-label", "Upload " + p.name + " to GitHub");
+      up.addEventListener("click", () => Store.publish(p.id));
+      row.append(up);
+    }
+    row.append(dup);
+    if (!p.sha || Store.key) row.append(del);
+  }
+  return row;
+}
+let pendingLoad = null;
+function tryLoad(p, btn, dt){
+  if (isDirty() && pendingLoad !== p.id) {
+    pendingLoad = p.id; dt.textContent = "Unsaved changes: tap again to load"; dt.style.color = "var(--accent)";
+    setTimeout(() => { if (pendingLoad === p.id) { pendingLoad = null; renderList(); } }, 3500);
+    return;
+  }
+  pendingLoad = null; loadPreset(p); closeDrawer(); toast(`Loaded “${p.name}”`);
+}
+
+/* ================= import / export ================= */
+async function exportJson(){
+  const data = JSON.stringify({format:"d-recall", version:1, exportedAt:new Date().toISOString(), presets:Store.list.map(p => ({id:p.id, ...strip(p)}))}, null, 2);
+  const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([data], {type:"application/json"}));
+  a.download = "model-d-presets.json"; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+}
+async function importJson(file){
+  try {
+    const obj = JSON.parse(await file.text());
+    const arr = Array.isArray(obj) ? obj : obj.presets;
+    if (!Array.isArray(arr)) throw 0;
+    let n = 0;
+    for (const raw of arr) {
+      if (!raw || typeof raw !== "object" || !raw.values) continue;
+      const exists = Store.list.find(p => p.id === raw.id);
+      const p = {id: exists || !ID_RE.test(raw.id) || EXAMPLES.some(x => x.id === raw.id) ? newId(raw.name) : raw.id, ...strip(raw)};
+      if (exists) p.name = uniqueName(p.name);
+      await Store.put(p); n++;
+    }
+    toast(n ? `Imported ${n} presets` : "No presets found in the file");
+  } catch { toast("Invalid file: use a JSON exported from this app"); }
+}
+
+/* ================= wiring ================= */
+build();
+restoreDraft();
+fit();
+addEventListener("resize", fit);
+
+$("#pname").addEventListener("input", e => { S.name = e.target.value; refreshDirty(); saveDraft(); });
+$("#notes").addEventListener("input", e => { S.notes = e.target.value; refreshDirty(); saveDraft(); });
+$("#bSave").addEventListener("click", () => save(false));
+$("#bSaveAs").addEventListener("click", () => save(true));
+let initArm = 0;
+$("#bInit").addEventListener("click", e => {
+  if (isDirty() && Date.now() - initArm > 3000) { initArm = Date.now(); e.currentTarget.textContent = "Confirm Init"; setTimeout(() => $("#bInit").textContent = "Init", 3000); return; }
+  initArm = 0; $("#bInit").textContent = "Init"; loadPreset(EXAMPLES[0]); toast("Panel reset to Init");
+});
+$("#bLock").addEventListener("click", () => {
+  S.locked = !S.locked; document.body.classList.toggle("locked", S.locked);
+  const b = $("#bLock"); b.classList.toggle("on", S.locked); b.setAttribute("aria-pressed", S.locked); b.querySelector("span").textContent = S.locked ? "Locked" : "Lock";
+  if (S.locked) wake();
+});
+$("#bVals").addEventListener("click", () => { const b = $("#bVals"), on = !P.classList.toggle("novals"); b.classList.toggle("on", on); b.setAttribute("aria-pressed", on); LS.set("mdrecall.vals", on); });
+if (LS.get("mdrecall.vals", true) === false) $("#bVals").click();
+$("#bList").addEventListener("click", openDrawer);
+$("#dClose").addEventListener("click", closeDrawer);
+$("#scrim").addEventListener("click", closeDrawer);
+$("#search").addEventListener("input", renderList);
+$("#bExport").addEventListener("click", exportJson);
+$("#bImport").addEventListener("click", () => $("#file").click());
+$("#file").addEventListener("change", e => { const f = e.target.files[0]; if (f) importJson(f); e.target.value = ""; });
+addEventListener("keydown", e => {
+  if (e.key === "Escape") { closePop(); closeDrawer(); }
+  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "s") { e.preventDefault(); save(false); }
+});
+
+/* keep the tablet screen awake while the panel is open */
+let lock = null;
+async function wake(){ try { if (navigator.wakeLock && !lock) { lock = await navigator.wakeLock.request("screen"); lock.addEventListener("release", () => lock = null); } } catch {} }
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") wake(); });
+document.addEventListener("pointerdown", wake, {once:true});
+
+/* GitHub key */
+function renderKey(){
+  const on = !!Store.key, info = $("#keyInfo"); info.textContent = "";
+  $("#keyLab").hidden = $("#keyIn").hidden = $("#keySave").hidden = on; $("#keyDel").hidden = !on;
+  if (on) { info.textContent = `This device saves to ${ARCHIVE.owner}/${ARCHIVE.repo}. ` + (Store.isPrivate === null ? "" : Store.isPrivate ? "The archive is private: only you can see the presets." : "The archive is public: anyone can see what you save."); return; }
+  const a = document.createElement("a"); a.target = "_blank"; a.rel = "noopener"; a.textContent = "Create a key on GitHub";
+  a.href = "https://github.com/settings/personal-access-tokens/new?" + new URLSearchParams({name:"Model-D Recall", description:"Save presets from the Model-D Recall app", target_name:ARCHIVE.owner, expires_in:"365", contents:"write"});
+  info.append("Only the archive owner needs this, to sync presets through GitHub. ", a, `, choose “Only select repositories” and pick ${ARCHIVE.repo}, then paste the key here.`);
+}
+$("#bKey").addEventListener("click", () => { const b = $("#keyBox"); b.hidden = !b.hidden; $("#bKey").setAttribute("aria-expanded", !b.hidden); renderKey(); });
+$("#keyBox").addEventListener("submit", async e => {
+  e.preventDefault(); const k = $("#keyIn").value.trim(); if (!k) return;
+  $("#keySave").disabled = true;
+  try { await Store.connect(k); $("#keyIn").value = ""; renderKey(); renderList(); toast("Connected: presets now save to GitHub"); }
+  catch (err) { toast(err && err.msg || "Couldn't check the key"); }
+  $("#keySave").disabled = false;
+});
+$("#keyDel").addEventListener("click", () => { Store.disconnect(); renderKey(); renderList(); toast("Key removed from this device"); });
+$("#bSync").addEventListener("click", () => Store.sync());
+
+Store.init();
+})();
+</script>
+</body>
+</html>
