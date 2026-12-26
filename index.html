@@ -7,7 +7,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&family=JetBrains+Mono:wght@500;700&display=swap">
 <style>
-/* Layout: the instrument drawn as one SVG on a 2000×705 grid that mirrors the hardware panel, scaled to the screen; app chrome above, notes below. Single dark look by design. */
+/* Layout: the instrument drawn as one SVG on a 2000×705 grid that mirrors the hardware panel, scaled to the screen; app chrome above, notes below. Below 700px wide, one page per section instead (see phone layout). Single dark look by design. */
 :root{
   color-scheme: dark;
   --bg:#111213;
@@ -125,7 +125,119 @@ textarea:focus{outline:none;border-color:var(--accent)}
 .pop input{width:80px;height:38px;background:#121314;border:1px solid var(--line);border-radius:6px;padding:0 8px;font-family:var(--f-num)}
 .pop .btn{height:38px}
 .toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 20px);transform:translateX(-50%);background:#ecebe6;color:#151515;padding:10px 16px;border-radius:8px;font-weight:600;z-index:40;box-shadow:0 6px 20px rgba(0,0,0,.5)}
-@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+/* ---------- phone layout: below 700px each section is a page; same state as the panel above ---------- */
+.ph{display:none}
+@media (max-width:699px){
+body{padding:0;overflow:hidden}
+.bar,.scaler,.lower{display:none}
+.drawer{width:100%;max-width:none;box-sizing:border-box}
+.toast{bottom:calc(env(safe-area-inset-bottom,0px) + 72px);z-index:60;max-width:calc(100vw - 48px);width:max-content;box-sizing:border-box;text-align:center}
+.ph{--face:#1b1c1e;--card:#2a2b2e;--inner:#3a3b3f;--line:#3d3f44;--ink:#ececea;--sub:#b9bbbf;--dim:#9a9ca1;--red:#ff3b30;
+position:fixed;inset:0;display:flex;flex-direction:column;background:var(--face);color:var(--ink);font-size:16px;line-height:1.45;overflow:hidden;user-select:none;-webkit-user-select:none;padding-top:env(safe-area-inset-top,0px)}
+.ph *{box-sizing:border-box;min-width:0}
+.ph .btn{justify-content:center}
+.ph button{background:none;border:0;padding:0;touch-action:manipulation}
+/* top bar */
+.ph .top{display:flex;gap:4px;align-items:center;padding:10px 12px 8px;flex:none}
+.ph .pn{flex:1;height:44px;display:flex;align-items:center;gap:8px;text-align:left;font-weight:600;font-size:17px;padding:0 4px}
+.ph .pn b{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ph .pn svg{width:14px;flex:none;color:var(--dim)}
+.ph .ed{height:44px;color:var(--accent);font:600 17px var(--f-panel);white-space:nowrap;min-width:40px;padding:0 4px}
+.ph .ed::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--accent);margin-right:5px}
+.ph .ic{width:44px;height:44px;border-radius:8px;display:grid;place-items:center;color:var(--sub);flex:none}
+.ph .ic svg{width:21px}
+.ph .ic.on{background:var(--ink);color:#141414}
+.ph .btn{min-height:44px;padding:0 14px;border-radius:8px;background:var(--inner);font-weight:600}
+.ph .btn.p{background:var(--red);color:#fff}
+/* pages */
+.ph .pager{flex:1;min-height:0;display:flex;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;scrollbar-width:none;overscroll-behavior-x:contain}
+.ph .pager::-webkit-scrollbar{display:none}
+.ph .pg{flex:0 0 100%;scroll-snap-align:start;scroll-snap-stop:always;overflow-y:auto;overflow-x:hidden;padding:2px 12px 20px;scrollbar-width:none}
+.ph .pg h2{font:600 25px/1 var(--f-panel);letter-spacing:.05em;text-transform:uppercase;margin:6px 4px 10px}
+.ph .c{background:var(--card);border-radius:12px;padding:10px 6px;margin-bottom:10px}
+.ph .c h3{font:600 17px/1 var(--f-panel);letter-spacing:.03em;text-align:center;margin:2px 0 8px;color:var(--ink)}
+.ph .g3,.ph .g2{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));row-gap:12px;align-items:end;justify-items:center}
+.ph .g2{grid-template-columns:repeat(2,minmax(0,1fr))}
+.ph .ct{position:relative;text-align:center;width:100%;display:flex;flex-direction:column;align-items:center}
+.ph .lb{font:600 15px/1.1 var(--f-panel);letter-spacing:.02em;color:var(--sub);margin-bottom:5px}
+.ph .kn{width:100%;max-width:122px;display:block;touch-action:none;cursor:ns-resize}
+.ph .kn text{font:500 11px var(--f-panel);fill:var(--dim);text-anchor:middle;dominant-baseline:central}
+.ph .kn .o text{font-size:13px;font-weight:600;fill:var(--sub)}
+.ph .kn .o path{fill:none;stroke:var(--sub);stroke-width:1.7;stroke-linejoin:round}
+.ph .kn .o{cursor:pointer}
+.ph .kn .o.s rect{fill:var(--red)}
+.ph .kn .o.s text{fill:#fff}
+.ph .kn .o.s path{stroke:#fff}
+.ph .vl{font:500 14px/1 var(--f-num);min-width:60px;height:30px;margin-top:-27px;position:relative}
+.ph.novals .vl{visibility:hidden}
+.ph .df{position:absolute;top:-2px;right:12%;width:10px;height:10px;border-radius:50%;background:var(--accent);z-index:1}
+.ph .sw{width:82px;height:44px;border-radius:8px;background:var(--inner);color:var(--dim);font:700 16px var(--f-panel);letter-spacing:.04em}
+.ph .sg{display:flex;gap:2px;width:100%;max-width:150px}
+.ph .sg button{flex:1;height:44px;background:var(--inner);color:var(--dim);font:700 15px var(--f-panel)}
+.ph .sg button:first-child{border-radius:8px 0 0 8px}
+.ph .sg button:last-child{border-radius:0 8px 8px 0}
+.ph .row{display:grid;grid-template-columns:124px 1fr 100px;align-items:center;padding:2px 6px}
+.ph .row+.row{border-top:1px solid var(--inner);padding-top:10px;margin-top:8px}
+.ph .row .nm{font:600 19px/1.1 var(--f-panel);padding-left:10px}
+.ph .row .lb{display:none}
+.ph .row .sg{margin-top:8px;max-width:112px}
+/* jack strip */
+.ph .js{display:flex;background:var(--card);border-radius:12px;margin-bottom:10px;padding:0 2px 8px}
+.ph .jk{position:relative;flex:1;display:flex;flex-direction:column;align-items:center}
+.ph .jb{position:relative;width:100%;padding:16px 0 3px;display:flex;flex-direction:column;align-items:center;gap:4px}
+.ph .jb i{width:36px;height:36px;border-radius:50%;background:var(--face);border:3px solid var(--k,var(--line));display:grid;place-items:center;position:relative;z-index:1}
+.ph .jb i::after{content:"";width:15px;height:15px;border-radius:50%;background:var(--k,#000)}
+.ph .js .on .jb::before{content:"";position:absolute;top:0;left:calc(50% - 3.5px);width:7px;height:32px;background:var(--k);z-index:2}
+.ph .jb span{font:600 13px/1 var(--f-panel);color:var(--sub);white-space:nowrap}
+.ph .jb span::after{content:attr(data-d);font-size:8px;margin-left:3px;vertical-align:2px;color:var(--dim)}
+.ph .to{max-width:96%;min-height:34px;display:flex;align-items:center}
+.ph .to em{font:700 13px/1 var(--f-panel);background:var(--k);color:#111;border-radius:5px;padding:5px 4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ph .to.x em{background:var(--ink)}
+.ph .ping .jb i{animation:pg .5s 3 alternate}
+/* patch map */
+.ph .map{position:relative;background:var(--card);border-radius:12px;padding:4px 4px 8px;margin-bottom:10px}
+.ph .map svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:3;overflow:visible}
+.ph .mr{padding-top:7px}
+.ph .mr+.mr{border-top:1px solid var(--inner)}
+.ph .mr h4{margin:0 0 0 8px;font:600 14px/1 var(--f-panel);color:var(--dim)}
+.ph .mr>div{display:flex}
+.ph .map .jb{padding-top:7px;touch-action:none;cursor:crosshair}
+.ph .map .to{min-height:26px;position:relative;z-index:4}
+.ph .li{display:flex;align-items:center;gap:10px;min-height:46px;padding:0 4px 0 12px}
+.ph .li+.li{border-top:1px solid var(--inner)}
+.ph .li u{width:18px;height:7px;border-radius:4px;background:var(--k);flex:none}
+.ph .li .t{flex:1;text-align:left;font-weight:500;min-height:44px}
+.ph .hint{color:var(--dim);font-size:14px;margin:0 6px 10px}
+/* tabs */
+.ph .tabs{flex:none;display:flex;background:var(--bg);padding:0 4px env(safe-area-inset-bottom,0px)}
+.ph .tabs button{flex:1 1 auto;height:56px;position:relative;font:600 14px var(--f-panel);letter-spacing:.01em;color:var(--dim);padding:0 3px}
+.ph .tabs button[aria-current=page]{color:#fff;box-shadow:inset 0 3px var(--red)}
+.ph .tabs i{position:absolute;top:9px;right:calc(50% - 4px);width:8px;height:8px;border-radius:50%;background:var(--accent)}
+/* sheets */
+.ph .scrim{position:absolute;inset:0;background:#000a;z-index:10}
+.ph .sheet{position:absolute;left:0;right:0;bottom:var(--kb,0px);max-height:calc(86% - var(--kb,0px));overflow-y:auto;background:var(--card);border-radius:18px 18px 0 0;padding:16px 16px calc(20px + env(safe-area-inset-bottom,0px));z-index:11}
+.ph .sheet header{display:flex;align-items:center;margin-bottom:8px}
+.ph .sheet header h3{flex:1;margin:0;font:600 23px/1.1 var(--f-panel)}
+.ph .sheet h4{margin:14px 0 6px;font:600 15px/1 var(--f-panel);color:var(--dim)}
+.ph .sheet input,.ph .sheet textarea{width:100%;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px 12px;font-size:16px;user-select:text;-webkit-user-select:text}
+.ph .ch{display:flex;flex-wrap:wrap;gap:6px}
+.ph .ch button{min-height:44px;padding:0 12px;border-radius:8px;background:var(--inner);font:600 16px var(--f-panel)}
+.ph .ch button u{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--k);margin-right:6px}
+.ph .bs{display:flex;gap:8px;margin-top:14px}
+.ph .bs .btn{flex:1}
+.ph .it{display:flex;width:100%;min-height:52px;align-items:center;gap:10px;text-align:left;border-top:1px solid var(--inner);font-weight:500}
+.ph .it span{flex:1}
+.ph .it small{color:var(--dim);font-size:14px}
+.ph .it code{font:500 14px var(--f-num);color:var(--sub)}
+.ph .it.cur span{color:var(--accent)}
+.ph .stp{display:grid;grid-template-columns:64px 1fr 64px;gap:8px}
+.ph .stp input{text-align:center;font:700 24px var(--f-num)}
+.ph .stp .btn{font-size:24px}
+.ph .hud{position:absolute;top:64px;left:50%;transform:translateX(-50%);background:#000;border-radius:14px;padding:8px 22px 10px;text-align:center;z-index:9;pointer-events:none;font:600 16px var(--f-panel);color:var(--sub);white-space:nowrap}
+.ph .hud b{display:block;font:700 34px/1.1 var(--f-num);color:#fff}
+}
+@keyframes pg{to{box-shadow:0 0 0 9px #ffffff55}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
 </head>
 <body>
@@ -161,6 +273,21 @@ textarea:focus{outline:none;border-color:var(--accent)}
     <p>An amber dot marks controls that differ from the loaded preset. <b>Lock</b> prevents accidental changes while you play.</p>
   </div>
 </div>
+
+<main class="ph" id="ph">
+  <div class="top">
+    <button type="button" class="pn" id="phName" aria-label="Open preset list"><b id="phTitle"></b><svg viewBox="0 0 14 9" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 1l6 6 6-6"/></svg></button>
+    <button type="button" class="ed" id="phEd"></button>
+    <button type="button" class="ic" id="phLock" aria-label="Lock controls" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></button>
+    <button type="button" class="btn p" id="phSave">Save</button>
+    <button type="button" class="ic" id="phMore" aria-label="More"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg></button>
+  </div>
+  <div class="pager" id="phPager"></div>
+  <nav class="tabs" id="phTabs" aria-label="Synth sections"></nav>
+  <div class="hud" id="phHud" hidden></div>
+  <div class="scrim" id="phScrim" hidden></div>
+  <div class="sheet" id="phSheet" role="dialog" hidden></div>
+</main>
 
 <div class="scrim" id="scrim" hidden></div>
 <aside class="drawer" id="drawer" hidden aria-label="Preset">
@@ -612,6 +739,7 @@ function renderPatch(){
     tg.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openJack(id); } });
     J.ring.setAttribute("stroke", J.ring.getAttribute("stroke") === "transparent" ? "#f1f1f1" : J.ring.getAttribute("stroke"));
   }
+  Phone.patch();
   const pd = $("#patchDiff"); if (pd) pd.hidden = patchKey(S.patch) === patchKey(S.basePatch);
 }
 function openJack(id){
@@ -655,12 +783,12 @@ function build(){
 }
 function set(id, v){
   if (S.values[id] === v) return;
-  S.values[id] = v; views[id].render(v); markDiff(id); refreshDirty(); saveDraft();
+  S.values[id] = v; views[id].render(v); Phone.value(id); markDiff(id); refreshDirty(); saveDraft();
 }
-function renderAll(){ CONTROLS.forEach(d => { views[d.id].render(S.values[d.id]); markDiff(d.id); }); renderPatch(); refreshDirty(); }
+function renderAll(){ CONTROLS.forEach(d => { views[d.id].render(S.values[d.id]); Phone.value(d.id); markDiff(d.id); }); renderPatch(); refreshDirty(); }
 function markDiff(id){ views[id].dot.setAttribute("visibility", S.values[id] !== S.base[id] ? "visible" : "hidden"); }
 function isDirty(){ return patchKey(S.patch) !== patchKey(S.basePatch) || S.name !== S.baseName || S.notes !== S.baseNotes || Object.keys(INIT).some(k => S.values[k] !== S.base[k]); }
-function refreshDirty(){ $("#dirty").hidden = !isDirty(); }
+function refreshDirty(){ $("#dirty").hidden = !isDirty(); Phone.status(); }
 function fit(){ const sc = $("#scaler"); P.classList.toggle("pan", sc.scrollWidth > sc.clientWidth + 2); }
 
 /* ================= value editor ================= */
@@ -951,8 +1079,267 @@ async function importJson(file){
   } catch { toast("Invalid file: use a JSON exported from this app"); }
 }
 
+/* ================= phone layout =================
+   One page per panel section, plus a Patch page with every jack. It draws the same state (S) as the
+   tablet panel and changes it through the same functions; the stylesheet decides which one is on screen. */
+const Phone = (() => {
+  const root = $("#ph"), q = s => root.querySelector(s), qq = s => [...root.querySelectorAll(s)];
+  const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+  const upd = {}, secOf = {};
+  let at = 0, ready = false;
+
+  /* labels: short under a page heading, DEFS[id].label where the control stands alone */
+  const NAME = {o1Range:"Range",o2Range:"Range",o3Range:"Range",o1Wave:"Waveform",o2Wave:"Waveform",o3Wave:"Waveform",o2Freq:"Frequency",o3Freq:"Frequency",
+    oscMod:"Osc modulation",m1On:"Osc 1",m2On:"Osc 2",m3On:"Osc 3",mExtOn:"Ext in",mNoiseOn:"Noise",filterMod:"Filter mod",kbd1:"Kbd ctrl 1",kbd2:"Kbd ctrl 2",
+    cutoff:"Cutoff",contour:"Contour amt",fAtt:"Attack",fDec:"Decay",fSus:"Sustain",lAtt:"Attack",lDec:"Decay",lSus:"Sustain",phones:"Phones vol."};
+  const FULL = {fDec:"Filter contour decay", lDec:"Loudness contour decay", filterDecay:"Filter decay switch", loudDecay:"Loud decay switch"};
+  const label = d => FULL[d.id] || d.label;
+  const OPT = {modSrcA:["OSC 3","FILT EG"], noiseType:["WHITE","PINK"]};
+  const JSEC = {modSource:"osc",osc1Voct:"osc",lfoCv:"osc",lfoTri:"mix",lfoSqr:"mix",extIn:"mix",mixOut:"mix",cutCv:"mod",fcGate:"mod",filtCont:"mod",lcGate:"mod",loudCont:"mod",loudCv:"out",mainOut:"out",phones:"out"};
+
+  /* ----- pages ----- */
+  const c = id => `<div class="ct" data-c="${id}"></div>`, cs = (...ids) => ids.map(c).join("");
+  const card = (h, b) => `<div class="c">${h ? `<h3>${h}</h3>` : ""}${b}</div>`;
+  const g3 = b => `<div class="g3">${b}</div>`, g2 = b => `<div class="g2">${b}</div>`;
+  const jacks = s => `<div class="js" data-js="${s}"></div>`;
+  const osc = (n, mid) => card("Oscillator-" + n, g3(c(`o${n}Range`) + mid + c(`o${n}Wave`)));
+  const row = (v, o, x = "") => `<div class="row">${c(v)}<div class="nm">${NAME[o]}${x}</div>${c(o)}</div>`;
+  const PAGES = [
+    ["ctl", "Controllers", "CONTROL", card("", g3(cs("glide","tune","modMix"))) + card("", g2(cs("modSrcA","modSrcB"))) + card("", g3(cs("modDepth","lfoWave","lfoRate"))) + card("", g2(cs("oscMod","osc3Ctrl")))],
+    ["osc", "Oscillator bank", "OSC", jacks("osc") + osc(1, "<div></div>") + osc(2, c("o2Freq")) + osc(3, c("o3Freq"))],
+    ["mix", "Mixer", "MIXER", jacks("mix") + card("", row("m1Vol","m1On") + row("mExtVol","mExtOn") + row("m2Vol","m2On") + row("mNoiseVol","mNoiseOn", c("noiseType")) + row("m3Vol","m3On"))],
+    ["mod", "Modifiers", "MODIFIERS", jacks("mod") + card("Filter", g3(cs("cutoff","emphasis","contour"))) + card("Filter contour", g3(cs("fAtt","fDec","fSus"))) + card("Loudness contour", g3(cs("lAtt","lDec","lSus"))) + card("", g3(cs("filterMode","filterMod","filterDecay","kbd1","kbd2","loudDecay")))],
+    ["out", "Output", "OUTPUT", jacks("out") + card("", g2(cs("vol","mainOn","phones","a440")))],
+    ["patch", "Patch", "PATCH", `<div class="map" id="phMap"></div><p class="hint">Drag from jack to jack, or tap a jack.</p><div class="c" id="phCables" style="padding:0"></div>`]
+  ];
+  const JPAGES = ["osc","mix","mod","out"], pageName = s => PAGES.find(p => p[0] === s)[1], pageIndex = s => PAGES.findIndex(p => p[0] === s);
+
+  /* ----- controls ----- */
+  const locked = () => { if (S.locked) toast("Controls are locked"); return S.locked; };
+  const pt = (r, a) => pol(60, 54, r, a);
+  const val = (d, v) => d.t === "knob" ? fmt(d, v) : d.wave ? WAVE_NAME[d.opts[v]] : (OPT[d.id] || d.opts)[v];
+  function hud(d){ const h = q("#phHud"); h.hidden = !d; if (d) h.innerHTML = `${esc(label(d))}<b>${esc(val(d, S.values[d.id]))}</b>`; }
+  function dragger(e0, d, move, tap){
+    let s = null, last = 0;
+    e0.addEventListener("pointerdown", e => { if (locked()) return; e0.setPointerCapture(e.pointerId); s = {x:e.clientX, y:e.clientY, v:S.values[d.id], moved:false, opt:e.target.closest(".o")}; });
+    e0.addEventListener("pointermove", e => { if (!s) return; const dy = s.y - e.clientY + (e.clientX - s.x)*.35; if (Math.abs(dy) > 5) s.moved = true; if (s.moved) { move(s.v, dy); hud(d); } });
+    e0.addEventListener("pointerup", () => { if (s && !s.moved) { const now = Date.now(); tap(s.opt, now - last < 320); last = now; } s = null; hud(); });
+    e0.addEventListener("pointercancel", () => { s = null; hud(); });
+    e0.addEventListener("keydown", e => {
+      const k = {ArrowUp:1, ArrowRight:1, ArrowDown:-1, ArrowLeft:-1}[e.key]; if (!k || S.locked) return;
+      e.preventDefault();
+      set(d.id, d.t === "knob" ? clampK(d, S.values[d.id] + k*(e.shiftKey ? 1 : .1)) : Math.min(d.opts.length-1, Math.max(0, S.values[d.id] + k)));
+    });
+  }
+  function lit(b, on, col){ b.style.background = on ? col : ""; b.style.color = on ? (col === "#ff3b30" || col === "#4b8dff" ? "#fff" : "#141414") : ""; b.setAttribute("aria-pressed", on); }
+  function control(host){
+    const d = DEFS[host.dataset.c], name = esc(NAME[d.id] || d.label), full = esc(label(d));
+    secOf[d.id] = host.closest(".pg").dataset.p;
+    const head = `<i class="df" hidden></i><div class="lb">${name}</div>`;
+    if (d.t === "knob") {
+      const ang = v => A0 + (A1-A0)*(v - d.min)/(d.max - d.min);
+      host.innerHTML = head + `<svg class="kn" viewBox="0 0 120 100" tabindex="0" role="slider" aria-label="${full}" aria-valuemin="${d.min}" aria-valuemax="${d.max}"><rect width="120" height="100" fill="transparent"/>${d.scale.map(([v,s]) => { const [x,y] = pt(48, ang(v)); return `<text x="${x}" y="${y}">${s}</text>`; }).join("")}<path d="${arcPath(60,54,37,A0,A1)}" fill="none" stroke="#45474c" stroke-width="4" stroke-linecap="round"/><path class="a" fill="none" stroke="${FLAT.accent}" stroke-width="4" stroke-linecap="round"/><circle cx="60" cy="54" r="30" fill="${FLAT.knob}"/><path class="p" d="M60 47V28" stroke="${FLAT.accent}" stroke-width="4" stroke-linecap="round"/></svg><button type="button" class="vl" aria-label="Type value for ${full}"></button>`;
+      const sv = host.querySelector("svg"), a = sv.querySelector(".a"), p = sv.querySelector(".p"), vl = host.querySelector(".vl");
+      upd[d.id] = v => { a.setAttribute("d", arcPath(60, 54, 37, d.zero ? 0 : A0, ang(v))); p.setAttribute("transform", `rotate(${ang(v)} 60 54)`); vl.textContent = fmt(d, v); sv.setAttribute("aria-valuenow", v); };
+      dragger(sv, d, (v, dy) => set(d.id, clampK(d, v + dy*(d.max-d.min)/260)), (o, twice) => { if (twice) set(d.id, INIT[d.id]); });
+      vl.addEventListener("click", () => valueSheet(d));
+    } else if (d.t === "rot") {
+      host.innerHTML = head + `<svg class="kn" viewBox="0 0 120 100" tabindex="0" role="slider" aria-label="${full}" aria-valuemin="0" aria-valuemax="${d.opts.length-1}"><rect width="120" height="100" fill="transparent"/><circle cx="60" cy="54" r="26" fill="${FLAT.knob}"/><path class="p" d="M60 50V24" stroke="${FLAT.accent}" stroke-width="4" stroke-linecap="round"/>${d.opts.map((o,i) => { const [x,y] = pt(45, RANGE_ANG[i]); return `<g class="o" data-o="${i}"><circle cx="${x}" cy="${y}" r="17" fill="transparent"/><rect x="${x-13}" y="${y-10}" width="26" height="20" rx="5" fill="transparent"/>${d.wave ? `<path d="${WAVE_PATH[o]}" transform="translate(${x-7} ${y-6})"/>` : `<text x="${x}" y="${y}">${esc(o)}</text>`}</g>`; }).join("")}</svg>`;
+      const sv = host.querySelector("svg"), p = sv.querySelector(".p"), os = [...sv.querySelectorAll(".o")], n = d.opts.length;
+      upd[d.id] = v => { p.setAttribute("transform", `rotate(${RANGE_ANG[v]} 60 54)`); os.forEach((o,i) => o.classList.toggle("s", i === v)); sv.setAttribute("aria-valuenow", v); sv.setAttribute("aria-valuetext", val(d, v)); };
+      dragger(sv, d, (v, dy) => set(d.id, Math.min(n-1, Math.max(0, v + Math.round(dy/30)))), o => set(d.id, o ? +o.dataset.o : (S.values[d.id]+1) % n));
+    } else {
+      const col = FLAT_COL[d.color] || FLAT.accent;
+      if (d.opts[0] === "ON") {
+        host.innerHTML = head + `<button type="button" class="sw" aria-label="${full}"></button>`; const b = host.querySelector("button");
+        upd[d.id] = v => { b.textContent = v ? "OFF" : "ON"; lit(b, !v, col); };
+        b.addEventListener("click", () => { if (!locked()) set(d.id, S.values[d.id] ? 0 : 1); });
+      } else {
+        host.innerHTML = head + `<div class="sg" role="group" aria-label="${full}">${(OPT[d.id] || d.opts).map(o => `<button type="button">${o}</button>`).join("")}</div>`; const bs = [...host.querySelectorAll("button")];
+        upd[d.id] = v => bs.forEach((b,i) => lit(b, i === v, col));
+        bs.forEach((b,i) => b.addEventListener("click", () => { if (!locked()) set(d.id, i); }));
+      }
+    }
+  }
+
+  /* ----- what differs from the loaded preset ----- */
+  const changed = () => CONTROLS.filter(d => S.values[d.id] !== S.base[d.id]);
+  const patchEdited = () => patchKey(S.patch) !== patchKey(S.basePatch);
+  function status(){
+    if (!ready) return;
+    const ch = changed(), pe = patchEdited(), pages = new Set(ch.map(d => secOf[d.id])); if (pe) pages.add("patch");
+    const n = ch.length + pe + (S.name !== S.baseName) + (S.notes !== S.baseNotes);
+    qq("[data-c]").forEach(h => h.querySelector(".df").hidden = S.values[h.dataset.c] === S.base[h.dataset.c]);
+    qq("#phTabs i").forEach((e,i) => e.hidden = !pages.has(PAGES[i][0]));
+    q("#phTitle").textContent = S.name || "Untitled";
+    const b = q("#phEd"); b.hidden = !n; b.textContent = n; b.setAttribute("aria-label", n + " edited, show changes");
+  }
+
+  /* ----- jacks and cables ----- */
+  const colour = i => CABLE_COL[i % CABLE_COL.length];
+  function link(id){
+    const i = S.patch.cables.findIndex(x => x.includes(id));
+    if (i >= 0) { const [a,b] = S.patch.cables[i]; return {col:colour(i), other: a === id ? b : a}; }
+    const k = Object.keys(S.patch.labels).indexOf(id);
+    return k >= 0 ? {col:colour(S.patch.cables.length + k), label:S.patch.labels[id]} : null;
+  }
+  const inPage = s => Object.keys(JACKS).filter(id => JSEC[id] === s);
+  function jackHtml(id){
+    const j = JACKS[id], l = link(id), out = j.dir === "out";
+    return `<div class="jk ${l ? "on" : ""}" data-j="${id}" ${l ? `style="--k:${l.col}"` : ""}><button type="button" class="jb" aria-label="Jack ${j.name}, ${out ? "output" : "input"}"><i></i><span data-d="${out ? "▲" : "▼"}">${j.name}</span></button><button type="button" class="to ${l && l.label ? "x" : ""}" ${l ? "" : "hidden"} ${l && l.other ? `aria-label="Go to ${JACKS[l.other].name}"` : ""}><em>${l ? l.other ? JACKS[l.other].name : esc(l.label) : ""}</em></button></div>`;
+  }
+  function patch(){
+    if (!ready) return;
+    qq("[data-js]").forEach(e => e.innerHTML = inPage(e.dataset.js).map(jackHtml).join(""));
+    q("#phMap").innerHTML = JPAGES.map(s => `<div class="mr"><h4>${pageName(s)}</h4><div>${inPage(s).map(jackHtml).join("")}</div></div>`).join("") + `<svg><g></g><path id="phTemp" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round" stroke-dasharray="2 10"/></svg>`;
+    const li = (col, id, text, attr, what) => `<div class="li" style="--k:${col}"><u></u><button type="button" class="t" data-edit="${id}">${text}</button><button type="button" class="ic" ${attr} aria-label="Remove ${what}">✕</button></div>`;
+    q("#phCables").innerHTML = S.patch.cables.map(([a,b], i) => li(colour(i), a, `${JACKS[a].name} → ${JACKS[b].name}`, `data-rm="${a}"`, "cable")).join("")
+      + Object.keys(S.patch.labels).map(id => li(link(id).col, id, `${JACKS[id].name} · ${esc(S.patch.labels[id])}`, `data-rm="${id}"`, "label")).join("")
+      || `<p class="hint" style="padding:12px 8px;margin:0">No cables in this preset.</p>`;
+    drawCables(); status();
+  }
+  function centre(id){ const m = q("#phMap").getBoundingClientRect(), r = q(`#phMap [data-j=${id}] i`).getBoundingClientRect(); return [r.left-m.left+r.width/2, r.top-m.top+r.height/2]; }
+  function curve([x1,y1], [x2,y2]){ const s = Math.min(70, 24 + Math.hypot(x2-x1, y2-y1)*.22); return `M${x1} ${y1} C${x1} ${y1+s} ${x2} ${y2+s} ${x2} ${y2}`; }
+  function drawCables(){
+    if (!q("#phMap").clientWidth) return;   // tablet layout on screen: drawn when this one appears
+    q("#phMap svg g").innerHTML = S.patch.cables.map(([a,b], i) => { const p = curve(centre(a), centre(b)); return `<path d="${p}" fill="none" stroke="#000" stroke-opacity=".45" stroke-width="9" transform="translate(0 2)"/><path d="${p}" fill="none" stroke="${colour(i)}" stroke-width="6" stroke-linecap="round" opacity=".93"/>`; }).join("");
+  }
+  const plug = (a, b) => JACKS[a].dir === "in" && JACKS[b].dir === "out" ? connect(b, a) : connect(a, b);
+  function unplug(id){
+    const labels = {...S.patch.labels}, pos = {...S.patch.pos}; delete labels[id]; delete pos[id];
+    S.patch = {cables:S.patch.cables.filter(x => !x.includes(id)), labels, pos}; patchChanged();
+  }
+  function setLabel(id, text){
+    if (!text) { if (S.patch.labels[id]) unplug(id); return; }
+    S.patch = {cables:S.patch.cables.filter(x => !x.includes(id)), labels:{...S.patch.labels, [id]:text.slice(0,60)}, pos:{...S.patch.pos}}; patchChanged();
+  }
+  function jump(id){
+    go(pageIndex(JSEC[id])); const e = q(`[data-js] [data-j=${id}]`); e.closest(".pg").scrollTop = 0;
+    e.classList.add("ping"); setTimeout(() => e.classList.remove("ping"), 1800);
+  }
+
+  /* ----- sheets ----- */
+  let back = null;
+  function close(){ if (q("#phSheet").hidden) return; q("#phSheet").hidden = q("#phScrim").hidden = true; if (back) back.focus({preventScroll:true}); }
+  function sheet(title, html){
+    back = document.activeElement; const s = q("#phSheet");
+    s.innerHTML = `<header><h3>${esc(title)}</h3><button type="button" class="ic" data-x aria-label="Close">✕</button></header>${html}`;
+    s.setAttribute("aria-label", title); s.hidden = q("#phScrim").hidden = false; $("#toast").hidden = true; s.scrollTop = 0;
+    q("[data-x]").addEventListener("click", close);
+  }
+  const on = (sel, fn) => { const e = q(sel); if (e) e.addEventListener("click", fn); };
+  function jackSheet(id){
+    if (locked()) return;
+    const j = JACKS[id], l = link(id), out = j.dir === "out";
+    sheet(`${j.name} · ${out ? "output" : "input"}`,
+      (l && l.other ? `<div class="bs" style="margin:0"><button type="button" class="btn" id="phGo">Go to ${JACKS[l.other].name}</button><button type="button" class="btn" id="phRm">Remove cable</button></div>` : "")
+      + JPAGES.map(s => { const list = inPage(s).filter(x => JACKS[x].dir !== j.dir); return list.length ? `<h4>${pageName(s)}</h4><div class="ch">${list.map(x => { const k = link(x); return `<button type="button" data-to="${x}" ${k ? `style="--k:${k.col}"` : ""}>${k ? "<u></u>" : ""}${JACKS[x].name}</button>`; }).join("")}</div>` : ""; }).join("")
+      + `<h4><label for="phExt">External gear</label></h4><input id="phExt" maxlength="60" placeholder="e.g. CV from sequencer" autocomplete="off" value="${esc(S.patch.labels[id] || "")}"><div class="bs">${S.patch.labels[id] ? `<button type="button" class="btn" id="phClr">Clear label</button>` : ""}<button type="button" class="btn p" id="phOk">Save label</button></div>`);
+    qq("[data-to]").forEach(b => b.addEventListener("click", () => { close(); plug(id, b.dataset.to); }));
+    on("#phGo", () => { close(); jump(l.other); });
+    on("#phRm", () => { close(); unplug(id); toast("Cable removed"); });
+    on("#phClr", () => { close(); unplug(id); });
+    const ok = () => { const t = q("#phExt").value.trim(); close(); setLabel(id, t); };
+    on("#phOk", ok); q("#phExt").addEventListener("keydown", e => { if (e.key === "Enter") ok(); });
+  }
+  function valueSheet(d){
+    if (locked()) return;
+    // the iPhone decimal keypad has no minus sign
+    sheet(label(d), `<div class="stp"><button type="button" class="btn" id="phDn" aria-label="Down 0.1">−</button><input id="phVal" inputmode="${d.min < 0 ? "text" : "decimal"}" aria-label="Value from ${d.min} to ${d.max}" autocomplete="off"><button type="button" class="btn" id="phUp" aria-label="Up 0.1">+</button></div><div class="bs"><button type="button" class="btn" id="phRs">Reset</button><button type="button" class="btn p" id="phOk">Done</button></div>`);
+    const i = q("#phVal"), show = () => i.value = fmt(d, S.values[d.id]);
+    const apply = () => { const n = parseFloat(i.value.replace(",", ".").replace("−", "-")); if (isFinite(n)) set(d.id, clampK(d, n)); };
+    const step = k => () => { apply(); set(d.id, clampK(d, S.values[d.id] + k)); show(); };
+    show(); on("#phDn", step(-.1)); on("#phUp", step(.1)); on("#phRs", () => { set(d.id, INIT[d.id]); show(); });
+    on("#phOk", () => { apply(); close(); }); i.addEventListener("keydown", e => { if (e.key === "Enter") { apply(); close(); } });
+    i.addEventListener("focus", () => i.select());
+  }
+  function changesSheet(){
+    const line = (k, t, sub, v = "") => `<button type="button" class="it" data-k="${k}"><span>${t}<br><small>${sub}</small></span><code>${v}</code></button>`;
+    sheet("Changes since loaded", changed().map(d => line(d.id, esc(label(d)), pageName(secOf[d.id]), `${esc(val(d, S.base[d.id]))} → ${esc(val(d, S.values[d.id]))}`)).join("")
+      + (patchEdited() ? line("patch", "Patch cables and labels", "Patch") : "") + (S.name !== S.baseName ? line("name", "Name", "Options") : "") + (S.notes !== S.baseNotes ? line("notes", "Notes", "Options") : "")
+      + `<div class="bs"><button type="button" class="btn" id="phRv">Revert all</button></div>`);
+    qq("[data-k]").forEach(b => b.addEventListener("click", () => {
+      close(); const k = b.dataset.k;
+      if (k === "name" || k === "notes") return optionsSheet();
+      if (k === "patch") return go(pageIndex("patch"));
+      go(pageIndex(secOf[k])); const e = q(`[data-c=${k}]`), g = e.closest(".pg"); g.scrollTop += e.getBoundingClientRect().top - g.getBoundingClientRect().top - 100;
+    }));
+    on("#phRv", () => {
+      close(); if (locked()) return;
+      S.values = {...S.base}; S.patch = cleanPatch(S.basePatch); S.name = S.baseName; S.notes = S.baseNotes; $("#pname").value = S.name; $("#notes").value = S.notes;
+      renderAll(); saveDraft(); toast("Changes reverted");
+    });
+  }
+  function optionsSheet(){
+    const type = (sel, src) => q(sel).addEventListener("input", e => { const f = $(src); f.value = e.target.value; f.dispatchEvent(new Event("input")); });
+    sheet("Options", `<h4 style="margin-top:0"><label for="phNm">Preset name</label></h4><input id="phNm" maxlength="120" autocomplete="off" spellcheck="false" value="${esc(S.name)}"><h4><label for="phNt">Preset notes</label></h4><textarea id="phNt" rows="3">${esc(S.notes)}</textarea><button type="button" class="it" id="phCp"><span>Save as copy</span></button><button type="button" class="it" id="phIn"><span>Init</span><small>All controls to default</small></button><button type="button" class="it" id="phVs"><span>Values under knobs</span><small>${root.classList.contains("novals") ? "Off" : "On"}</small></button>`);
+    type("#phNm", "#pname"); type("#phNt", "#notes");
+    on("#phCp", () => { close(); save(true); });
+    let armed = false;
+    on("#phIn", e => {
+      if (isDirty() && !armed) { armed = true; q("#phIn small").textContent = "Unsaved changes: tap again"; return; }
+      close(); loadPreset(EXAMPLES[0]); toast("Panel reset to Init");
+    });
+    on("#phVs", () => { close(); $("#bVals").click(); });
+  }
+
+  /* ----- paging ----- */
+  function mark(i){ at = i; qq("#phTabs button").forEach((b,k) => k === i ? b.setAttribute("aria-current", "page") : b.removeAttribute("aria-current")); }
+  function go(i){ const p = q("#phPager"); p.scrollTo({left:i*p.clientWidth, behavior:"instant"}); mark(i); }
+
+  function build(){
+    q("#phPager").innerHTML = PAGES.map(p => `<section class="pg" data-p="${p[0]}" aria-label="${p[1]}"><h2>${p[1]}</h2>${p[3]}</section>`).join("");
+    q("#phTabs").innerHTML = PAGES.map(p => `<button type="button">${p[2]}<i hidden></i></button>`).join("");
+    qq("[data-c]").forEach(control); ready = true;
+    const pager = q("#phPager");
+    qq("#phTabs button").forEach((b,i) => b.addEventListener("click", () => go(i)));
+    let w = 0;
+    pager.addEventListener("scroll", () => { if (!pager.clientWidth || pager.clientWidth !== w) return; const i = Math.round(pager.scrollLeft/w); if (i !== at) mark(i); }, {passive:true});
+    new ResizeObserver(() => { const n = pager.clientWidth; if (n && n !== w) { w = n; go(at); } else w = n; }).observe(pager);
+    new ResizeObserver(drawCables).observe(q("#phMap"));
+    if (document.fonts) document.fonts.ready.then(drawCables);
+
+    // drag a cable on the Patch page
+    let s = null, dragged = false;
+    const stop = () => { s = null; const t = q("#phTemp"); if (t) t.removeAttribute("d"); };
+    pager.addEventListener("pointerdown", e => { dragged = false; const b = e.target.closest("#phMap .jb"); if (!b || S.locked) return; s = {id:b.parentNode.dataset.j, x:e.clientX, y:e.clientY, moved:false}; b.setPointerCapture(e.pointerId); });
+    pager.addEventListener("pointermove", e => {
+      if (!s) return; if (Math.hypot(e.clientX-s.x, e.clientY-s.y) > 8) s.moved = true;
+      if (s.moved) { const m = q("#phMap").getBoundingClientRect(); q("#phTemp").setAttribute("d", curve(centre(s.id), [e.clientX-m.left, e.clientY-m.top])); }
+    });
+    pager.addEventListener("pointerup", e => {
+      if (!s) return; const {id, moved} = s; stop(); if (!moved) return;
+      dragged = true; const m = q("#phMap").getBoundingClientRect(); let best = null, bd = 34;
+      for (const j in JACKS) { const [x,y] = centre(j), d = Math.hypot(x+m.left-e.clientX, y+m.top-e.clientY); if (d < bd && j !== id) { bd = d; best = j; } }
+      if (best) plug(id, best);
+    });
+    pager.addEventListener("pointercancel", stop);
+    pager.addEventListener("click", e => {
+      if (dragged) { dragged = false; return; }
+      const b = e.target.closest(".jb,.to"), ed = e.target.closest("[data-edit]"), rm = e.target.closest("[data-rm]");
+      if (b) { const id = b.parentNode.dataset.j, l = link(id); if (b.classList.contains("to") && l.other) jump(l.other); else jackSheet(id); }
+      else if (ed) jackSheet(ed.dataset.edit);
+      else if (rm && !locked()) unplug(rm.dataset.rm);
+    });
+
+    on("#phName", openDrawer); on("#phSave", () => save(false)); on("#phEd", changesSheet); on("#phMore", optionsSheet); on("#phScrim", close);
+    on("#phLock", () => { $("#bLock").click(); toast(S.locked ? "Controls locked" : "Controls unlocked"); });
+    // keep sheets above the on-screen keyboard
+    const vv = window.visualViewport;
+    if (vv) { const kb = () => root.style.setProperty("--kb", (vv.scale > 1.01 ? 0 : Math.max(0, Math.round(innerHeight - vv.height - vv.offsetTop))) + "px"); vv.addEventListener("resize", kb); vv.addEventListener("scroll", kb); }
+    mark(0);
+  }
+  return {
+    build, patch, status, close,
+    value(id){ upd[id](S.values[id]); },
+    lock(){ const b = q("#phLock"); b.classList.toggle("on", S.locked); b.setAttribute("aria-pressed", S.locked); },
+    vals(show){ root.classList.toggle("novals", !show); }
+  };
+})();
+
 /* ================= wiring ================= */
 build();
+Phone.build();
 restoreDraft();
 fit();
 addEventListener("resize", fit);
@@ -968,10 +1355,10 @@ $("#bInit").addEventListener("click", e => {
 });
 $("#bLock").addEventListener("click", () => {
   S.locked = !S.locked; document.body.classList.toggle("locked", S.locked);
-  const b = $("#bLock"); b.classList.toggle("on", S.locked); b.setAttribute("aria-pressed", S.locked); b.querySelector("span").textContent = S.locked ? "Locked" : "Lock";
+  const b = $("#bLock"); b.classList.toggle("on", S.locked); b.setAttribute("aria-pressed", S.locked); b.querySelector("span").textContent = S.locked ? "Locked" : "Lock"; Phone.lock();
   if (S.locked) wake();
 });
-$("#bVals").addEventListener("click", () => { const b = $("#bVals"), on = !P.classList.toggle("novals"); b.classList.toggle("on", on); b.setAttribute("aria-pressed", on); LS.set("mdrecall.vals", on); });
+$("#bVals").addEventListener("click", () => { const b = $("#bVals"), on = !P.classList.toggle("novals"); b.classList.toggle("on", on); b.setAttribute("aria-pressed", on); Phone.vals(on); LS.set("mdrecall.vals", on); });
 if (LS.get("mdrecall.vals", true) === false) $("#bVals").click();
 $("#bList").addEventListener("click", openDrawer);
 $("#dClose").addEventListener("click", closeDrawer);
@@ -981,7 +1368,7 @@ $("#bExport").addEventListener("click", exportJson);
 $("#bImport").addEventListener("click", () => $("#file").click());
 $("#file").addEventListener("change", e => { const f = e.target.files[0]; if (f) importJson(f); e.target.value = ""; });
 addEventListener("keydown", e => {
-  if (e.key === "Escape") { closePop(); closeDrawer(); }
+  if (e.key === "Escape") { closePop(); closeDrawer(); Phone.close(); }
   if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "s") { e.preventDefault(); save(false); }
 });
 

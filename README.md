@@ -4,6 +4,8 @@ A recall sheet for the Behringer Model-D. The synth is analogue and can't store 
 
 It doesn't control the synth: load a preset, then copy the settings to the hardware by hand.
 
+On a tablet or computer the app shows the whole panel. On a phone held upright each section is its own page, with one more page for patch cables.
+
 ## Presets
 
 Each preset is one JSON file in [`presets/`](presets). Anyone can load them in the app or download them from here. Only the owner of this repository can add or change them.
